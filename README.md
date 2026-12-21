@@ -14,6 +14,12 @@ python tools/build_roblox_artifacts.py
 python tools/verify_project.py
 ```
 
+## Playtest
+
+Xem [kết quả và những việc cần người thật](PLAYTEST_REPORT.md) cùng [bộ hình ảnh và video](marketing/README.md).
+Trong PowerShell 7, chạy `pwsh -NoProfile -File .\tools\playtest.ps1 -OpenStudio` hoặc chọn task số 5 trong VS Code.
+Đặt `LUAU_CLI` trỏ tới `luau.exe` để chạy cả mô phỏng. Khi chỉ kiểm thử tự động, bỏ `-OpenStudio`.
+
 ## Chuẩn bị phát hành
 
 Làm theo [checklist Go-LIVE](GO_LIVE.md) để điền 6 ID bán hàng, 6 Badge ID, kiểm tra Analytics và cấu hình thiết bị. Trước khi Publish, chạy thêm `python tools/verify_project.py --release`. Chế độ này chặn bản còn bật test miễn phí hoặc thiếu ID thật.

@@ -45,7 +45,7 @@ Mở **Engagement → Badges** và kiểm tra từng [badge đã bật](https://
 
 ## 3. Cấu hình game và kiểm tra thiết bị
 
-- [ ] Trong Dashboard, mở phần cài đặt của **start place**. Đặt [Max Players](https://create.roblox.com/docs/reference/engine/classes/Players#MaxPlayers) bằng **12**. Thử 1 người với bot, 2 người đổi vai và 12 người cùng xếp hàng. Một người vẫn bắt đầu chơi được.
+- [ ] Trong Dashboard, mở phần cài đặt của **start place**. Đặt [Max Players](https://create.roblox.com/docs/reference/engine/classes/Players#MaxPlayers) bằng **12**. Thử 1 người với bot, 2 người đổi vai và 12 người gồm 1 Hải Quan và 11 hành khách xếp hàng. Dùng [Server & Clients](https://create.roblox.com/docs/studio/testing-modes) cho tối đa 8 client cục bộ, dùng server thử riêng cho 12 tài khoản. Một người vẫn bắt đầu chơi được.
 - [ ] Trong phần thiết bị hỗ trợ của experience, bật **Computer**, **Phone** và **Tablet**. Thử phím Q/E, Tab/B, nhập Giftcode, kéo X-Ray bằng ngón tay, cuộn chọn món, Help và Reduce Motion. Kiểm tra EN/VI ở 320–392 px và tablet.
 - [ ] Hoàn thành **Content Ratings / Maturity & Compliance** theo biểu mẫu Dashboard hiện tại. Xem xét cảnh bắt giữ, hiệu ứng va chạm, hàng cấm giả tưởng và giao dịch Robux. Trả lời theo nội dung thực tế, kiểm tra đối tượng được phép chơi và các yêu cầu phát hành của chủ sở hữu. Xem [Content Ratings](https://create.roblox.com/docs/production/promotion/content-maturity).
 
@@ -75,6 +75,8 @@ python tools/verify_project.py
 if ($LASTEXITCODE -ne 0) { throw "Verify failed" }
 python tools/test_security_fuzz.py
 if ($LASTEXITCODE -ne 0) { throw "Fuzz failed" }
+python -B tools/test_playtest.py
+if ($LASTEXITCODE -ne 0) { throw "Playtest failed" }
 python -B tools/test_release.py
 if ($LASTEXITCODE -ne 0) { throw "Release tests failed" }
 python tools/verify_project.py --release

@@ -27,6 +27,7 @@ REQUIRED_FILES = [
     "src/server/LeaderboardService.luau", "src/server/AchievementService.luau",
     "src/client/EffectsAndAudioController.luau", "src/client/HudController.luau", "src/client/init.client.luau",
     "tools/build_roblox_artifacts.py", "tools/verify_project.py", "tools/test_security_fuzz.py", "tools/test_release.py",
+    "tools/studio_probe.luau", "tools/playtest.ps1", "tools/test_playtest.py",
 ]
 
 
@@ -69,6 +70,9 @@ def verify_landmarks(folder: ET.Element, builder: str, studio: str) -> None:
         "OfficerLeaderboardBoard": "Metal", "SmugglerLeaderboardBoard": "Metal",
         "OfficerBoardPost": "Metal", "SmugglerBoardPost": "Metal",
     }
+    for name in ("ScanGlowLeft", "ScanGlowRight", "ScanHeader", "GateEdgeLeft", "GateEdgeRight",
+                 "BoardingLight", "DeskTrim", "JailEdgeLeft", "JailEdgeRight"):
+        expected[name] = "Neon"
     for name, material in expected.items():
         cls = "SpawnLocation" if name == "TerminalSpawn" else "Part"
         matches = [item for item in folder.findall("Item") if item.findtext("Properties/string[@name='Name']") == name]
@@ -183,7 +187,7 @@ def main() -> None:
     print(f"[PASS] 1/10 Structure ({len(REQUIRED_FILES)} files) & 12 Master Prompts")
 
     forbidden = [r"(?<!task\.)\bwait\s*\(", r"(?<!task\.)\bspawn\s*\(", r"(?<!task\.)\bdelay\s*\(", r"\bBodyVelocity\b", r"\bBodyGyro\b", r":\s*any\b"]
-    files = list((ROOT / "src").rglob("*.luau")) + [ROOT / "STUDIO_COMMAND_BAR_BUILD_MAP.luau"]
+    files = list((ROOT / "src").rglob("*.luau")) + [ROOT / "STUDIO_COMMAND_BAR_BUILD_MAP.luau", ROOT / "tools/studio_probe.luau"]
     for f in files:
         txt = f.read_text(encoding="utf-8")
         assert txt.startswith("--!strict"), f"{f.name} missing --!strict"
@@ -255,7 +259,7 @@ def main() -> None:
     names = (ROOT / "src/shared/RemoteNames.luau").read_text(encoding="utf-8")
     server = (ROOT / "src/server/init.server.luau").read_text(encoding="utf-8")
     client = (ROOT / "src/client/init.client.luau").read_text(encoding="utf-8")
-    assert "and not (officer and canPierceFoil)" in svc
+    assert "and not (officer and canPierceFoil)" in svc and "table.clear(scans)" in svc
     verdict = svc.split("function CustomsRoundService.handleOfficerDecision", 1)[1].split("\nend", 1)[0]
     assert "phaseTimer <= 0 or round ~= roundNumber" in verdict
     assert "personalResults[player.UserId]" in svc and "table.clear(personalResults)" in svc
@@ -363,7 +367,7 @@ def main() -> None:
 
     env = _env()
     selene = require_tool("selene", env)
-    r = subprocess.run([selene, "src", "STUDIO_COMMAND_BAR_BUILD_MAP.luau"], cwd=ROOT, env=env, capture_output=True, text=True)
+    r = subprocess.run([selene, "src", "STUDIO_COMMAND_BAR_BUILD_MAP.luau", "tools/studio_probe.luau"], cwd=ROOT, env=env, capture_output=True, text=True)
     results = r.stdout + "\n" + r.stderr
     assert r.returncode == 0 and not re.search(r"\b[1-9]\d* (?:warnings?|(?:parse )?errors?)\b", results), f"Selene failed:\n{results}"
     print("[PASS] 9/10 Selene lint (0 errors, 0 warnings)")

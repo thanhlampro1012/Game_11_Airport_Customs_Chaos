@@ -125,6 +125,13 @@ local GameConfig = {
 	DAILY_QUEST_REWARD = 300,
 }
 
+-- Chỉ dùng khi AI ra quyết định. Giữ nguyên xác suất cho va-li có tối đa một món cấm.
+function GameConfig.aiCatchChance(bannedCount: number, foil: boolean, foilLevel: number): number
+	local base = if bannedCount > 0 then (if foil then 0.28 else 0.62) else 0.14
+	local extra = math.max(0, bannedCount - 1) * 0.10
+	return math.clamp(base - foilLevel * 0.05 + extra, 0.08, 0.90)
+end
+
 function GameConfig.findSkin(id: string): Skin?
 	for _, skin in ipairs(GameConfig.SKINS) do
 		if skin.id == id then

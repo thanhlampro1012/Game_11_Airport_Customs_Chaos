@@ -127,8 +127,8 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	mood_nervous = { en = "NERVOUS", vi = "LO LẮNG" },
 	mood_sweating = { en = "SWEATING", vi = "TOÁT MỒ HÔI" },
 	help_body = {
-		en = "1. OFFICER — Drag the slider. Green highlights organic items, orange outlines metal and red flags danger. Compare the scan with the claim, then approve or detain.\n2. Foil hides names. Look for soft or dense shapes. HD X-Ray Lv.2 or X-Ray Pro reveals names automatically.\n3. SMUGGLER — Pack up to 4 items. Foil masks contraband. Bots fill empty roles.\nPC · Q approve, E detain, Tab or B shop.",
-		vi = "1. HẢI QUAN — Kéo thanh trượt. Xanh làm rõ đồ hữu cơ, cam viền kim loại, đỏ báo nguy hiểm. So với lời khai rồi cho qua hoặc bắt giữ.\n2. Chì che tên món. Tìm bóng mềm hoặc đặc. X-Ray HD cấp 2 hoặc X-Ray Pro tự hiện tên.\n3. BUÔN LẬU — Xếp tối đa 4 món. Dùng chì che hàng lậu. Bot đảm nhận vai trống.\nPC · Q cho qua, E bắt giữ, Tab hoặc B mở cửa hàng.",
+		en = "1. OFFICER — Drag the slider. Green highlights organic items, orange outlines metal and red flags danger. Compare the scan with the claim, then approve or detain.\n2. Foil hides names. Look for soft or dense shapes. HD X-Ray Lv.2 or X-Ray Pro reveals names automatically.\n3. SMUGGLER — Pack up to 4 items. Bots fill empty roles. More banned items raise the risk of a bot catch.\nPC · Q approve, E detain, Tab or B shop.",
+		vi = "1. HẢI QUAN — Kéo thanh trượt. Xanh làm rõ đồ hữu cơ, cam viền kim loại, đỏ báo nguy hiểm. So với lời khai rồi cho qua hoặc bắt giữ.\n2. Chì che tên món. Tìm bóng mềm hoặc đặc. X-Ray HD cấp 2 hoặc X-Ray Pro tự hiện tên.\n3. BUÔN LẬU — Xếp tối đa 4 món. Bot thay vai trống. Càng nhiều hàng cấm, bot càng dễ bắt.\nPC · Q cho qua, E bắt giữ, Tab hoặc B mở cửa hàng.",
 	},
 }
 

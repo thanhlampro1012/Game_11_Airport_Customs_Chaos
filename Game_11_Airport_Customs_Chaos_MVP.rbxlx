@@ -1,7 +1,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
   <External>null</External><External>nil</External>
-  <Item class="Workspace" referent="RBX1100086"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties>
-    <Item class="Folder" referent="RBX1100066"><Properties><string name="Name">AirportCustomsMap</string></Properties>
+  <Item class="Workspace" referent="RBX1100114"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties>
+    <Item class="Folder" referent="RBX1100094"><Properties><string name="Name">AirportCustomsMap</string></Properties>
     <Item class="Part" referent="RBX1100001">
       <Properties>
         <string name="Name">TerminalFloor</string>
@@ -130,6 +130,370 @@
     </Item>
     <Item class="Part" referent="RBX1100013">
       <Properties>
+        <string name="Name">ScanGlowLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>0.360</X><Y>7.800</Y><Z>0.140</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-5.320</X><Y>5.300</Y><Z>-5.690</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100014">
+      <Properties>
+        <string name="Name">BeltTrimLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.984314</R><G>0.74902</G><B>0.141176</B></Color3>
+        <Vector3 name="size"><X>21.800</X><Y>0.160</Y><Z>0.120</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-11.000</X><Y>0.950</Y><Z>-0.440</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100015">
+      <Properties>
+        <string name="Name">EntranceLaneLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">272</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.320</X><Y>0.050</Y><Z>22.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-8.400</X><Y>0.030</Y><Z>15.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100016">
+      <Properties>
+        <string name="Name">EntryBeaconLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>0.320</X><Y>0.060</Y><Z>3.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-8.400</X><Y>0.040</Y><Z>2.500</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100017">
+      <Properties>
+        <string name="Name">BoardingPillarLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.950</X><Y>8.750</Y><Z>1.800</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>21.500</X><Y>4.375</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100018">
+      <Properties>
+        <string name="Name">GateEdgeLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.290196</R><G>0.870588</G><B>0.501961</B></Color3>
+        <Vector3 name="size"><X>0.380</X><Y>8.600</Y><Z>0.120</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>21.500</X><Y>4.300</Y><Z>-17.030</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100019">
+      <Properties>
+        <string name="Name">JailEdgeLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.984314</R><G>0.443137</G><B>0.521569</B></Color3>
+        <Vector3 name="size"><X>0.340</X><Y>10.000</Y><Z>0.900</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-35.220</X><Y>5.000</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100020">
+      <Properties>
+        <string name="Name">WindowBeamLeft</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.450</X><Y>1.100</Y><Z>62.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-39.780</X><Y>17.450</Y><Z>1.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100021">
+      <Properties>
+        <string name="Name">WindowPostLeft1</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-39.800</X><Y>8.500</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100022">
+      <Properties>
+        <string name="Name">WindowPostLeft2</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-39.800</X><Y>8.500</Y><Z>0.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100023">
+      <Properties>
+        <string name="Name">WindowPostLeft3</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-39.800</X><Y>8.500</Y><Z>18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100024">
+      <Properties>
+        <string name="Name">ScanGlowRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>0.360</X><Y>7.800</Y><Z>0.140</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>5.320</X><Y>5.300</Y><Z>-5.690</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100025">
+      <Properties>
+        <string name="Name">BeltTrimRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.984314</R><G>0.74902</G><B>0.141176</B></Color3>
+        <Vector3 name="size"><X>21.800</X><Y>0.160</Y><Z>0.120</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>11.000</X><Y>0.950</Y><Z>-0.440</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100026">
+      <Properties>
+        <string name="Name">EntranceLaneRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">272</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.320</X><Y>0.050</Y><Z>22.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>8.400</X><Y>0.030</Y><Z>15.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100027">
+      <Properties>
+        <string name="Name">EntryBeaconRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>0.320</X><Y>0.060</Y><Z>3.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>8.400</X><Y>0.040</Y><Z>2.500</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100028">
+      <Properties>
+        <string name="Name">BoardingPillarRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.950</X><Y>8.750</Y><Z>1.800</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>34.500</X><Y>4.375</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100029">
+      <Properties>
+        <string name="Name">GateEdgeRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.290196</R><G>0.870588</G><B>0.501961</B></Color3>
+        <Vector3 name="size"><X>0.380</X><Y>8.600</Y><Z>0.120</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>34.500</X><Y>4.300</Y><Z>-17.030</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100030">
+      <Properties>
+        <string name="Name">JailEdgeRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.984314</R><G>0.443137</G><B>0.521569</B></Color3>
+        <Vector3 name="size"><X>0.340</X><Y>10.000</Y><Z>0.900</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-20.780</X><Y>5.000</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100031">
+      <Properties>
+        <string name="Name">WindowBeamRight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>0.450</X><Y>1.100</Y><Z>62.000</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>39.780</X><Y>17.450</Y><Z>1.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100032">
+      <Properties>
+        <string name="Name">WindowPostRight1</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>39.800</X><Y>8.500</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100033">
+      <Properties>
+        <string name="Name">WindowPostRight2</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>39.800</X><Y>8.500</Y><Z>0.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100034">
+      <Properties>
+        <string name="Name">WindowPostRight3</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.580392</R><G>0.690196</G><B>0.756863</B></Color3>
+        <Vector3 name="size"><X>0.420</X><Y>17.000</Y><Z>0.560</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>39.800</X><Y>8.500</Y><Z>18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100035">
+      <Properties>
+        <string name="Name">ScanHeader</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>13.800</X><Y>0.320</Y><Z>0.160</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0.000</X><Y>9.940</Y><Z>0.090</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100036">
+      <Properties>
+        <string name="Name">DeskTop</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>14.600</X><Y>0.240</Y><Z>4.500</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0.000</X><Y>3.620</Y><Z>10.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100037">
+      <Properties>
+        <string name="Name">DeskTrim</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.133333</R><G>0.827451</G><B>0.933333</B></Color3>
+        <Vector3 name="size"><X>13.200</X><Y>0.170</Y><Z>0.100</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0.000</X><Y>3.070</Y><Z>12.060</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100038">
+      <Properties>
+        <string name="Name">BackWallFascia</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>80.000</X><Y>1.300</Y><Z>0.600</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0.000</X><Y>17.300</Y><Z>-29.640</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100039">
+      <Properties>
+        <string name="Name">BoardingLight</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">288</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.290196</R><G>0.870588</G><B>0.501961</B></Color3>
+        <Vector3 name="size"><X>12.000</X><Y>0.320</Y><Z>0.140</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>28.000</X><Y>9.450</Y><Z>-16.920</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100040">
+      <Properties>
+        <string name="Name">JailHeader</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">0.000</float>
+        <token name="Material">1088</token>
+        <token name="TopSurface">0</token><token name="BottomSurface">0</token>
+        <Color3 name="Color"><R>0.082353</R><G>0.164706</G><B>0.262745</B></Color3>
+        <Vector3 name="size"><X>14.800</X><Y>0.650</Y><Z>1.350</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>-28.000</X><Y>10.350</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="RBX1100041">
+      <Properties>
         <string name="Name">XrayConveyor</string>
         <bool name="Anchored">true</bool>
         <bool name="CanCollide">true</bool>
@@ -141,7 +505,7 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>0.700</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100014">
+    <Item class="Part" referent="RBX1100042">
       <Properties>
         <string name="Name">XrayArchLeft</string>
         <bool name="Anchored">true</bool>
@@ -154,7 +518,7 @@
         <CoordinateFrame name="CFrame"><X>-6.000</X><Y>5.000</Y><Z>-6.500</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100015">
+    <Item class="Part" referent="RBX1100043">
       <Properties>
         <string name="Name">XrayArchRight</string>
         <bool name="Anchored">true</bool>
@@ -167,7 +531,7 @@
         <CoordinateFrame name="CFrame"><X>6.000</X><Y>5.000</Y><Z>-6.500</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100016">
+    <Item class="Part" referent="RBX1100044">
       <Properties>
         <string name="Name">XrayArchTop</string>
         <bool name="Anchored">true</bool>
@@ -180,7 +544,7 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>10.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100017">
+    <Item class="Part" referent="RBX1100045">
       <Properties>
         <string name="Name">XrayGlowScreen</string>
         <bool name="Anchored">true</bool>
@@ -193,7 +557,7 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>5.200</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100024">
+    <Item class="Part" referent="RBX1100052">
       <Properties>
         <string name="Name">SuitcaseProp</string>
         <bool name="Anchored">true</bool>
@@ -205,7 +569,7 @@
         <Vector3 name="size"><X>3.400</X><Y>2.200</Y><Z>1.800</Z></Vector3>
         <CoordinateFrame name="CFrame"><X>-5.000</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
-    <Item class="Part" referent="RBX1100018">
+    <Item class="Part" referent="RBX1100046">
       <Properties>
         <string name="Name">BandLeft</string>
         <bool name="Anchored">true</bool>
@@ -218,7 +582,7 @@
         <CoordinateFrame name="CFrame"><X>-6.040</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100019">
+    <Item class="Part" referent="RBX1100047">
       <Properties>
         <string name="Name">BandRight</string>
         <bool name="Anchored">true</bool>
@@ -231,7 +595,7 @@
         <CoordinateFrame name="CFrame"><X>-3.960</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100020">
+    <Item class="Part" referent="RBX1100048">
       <Properties>
         <string name="Name">Handle</string>
         <bool name="Anchored">true</bool>
@@ -244,7 +608,7 @@
         <CoordinateFrame name="CFrame"><X>-5.000</X><Y>4.030</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100021">
+    <Item class="Part" referent="RBX1100049">
       <Properties>
         <string name="Name">PostLeft</string>
         <bool name="Anchored">true</bool>
@@ -257,7 +621,7 @@
         <CoordinateFrame name="CFrame"><X>-5.390</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100022">
+    <Item class="Part" referent="RBX1100050">
       <Properties>
         <string name="Name">PostRight</string>
         <bool name="Anchored">true</bool>
@@ -270,7 +634,7 @@
         <CoordinateFrame name="CFrame"><X>-4.610</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100023">
+    <Item class="Part" referent="RBX1100051">
       <Properties>
         <string name="Name">Ticket</string>
         <bool name="Anchored">true</bool>
@@ -284,7 +648,7 @@
       </Properties>
     </Item>
     </Item>
-    <Item class="Part" referent="RBX1100031">
+    <Item class="Part" referent="RBX1100059">
       <Properties>
         <string name="Name">QueueBag1</string>
         <bool name="Anchored">true</bool>
@@ -296,7 +660,7 @@
         <Vector3 name="size"><X>3.400</X><Y>2.200</Y><Z>1.800</Z></Vector3>
         <CoordinateFrame name="CFrame"><X>-10.000</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
-    <Item class="Part" referent="RBX1100025">
+    <Item class="Part" referent="RBX1100053">
       <Properties>
         <string name="Name">BandLeft</string>
         <bool name="Anchored">true</bool>
@@ -309,7 +673,7 @@
         <CoordinateFrame name="CFrame"><X>-11.040</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100026">
+    <Item class="Part" referent="RBX1100054">
       <Properties>
         <string name="Name">BandRight</string>
         <bool name="Anchored">true</bool>
@@ -322,7 +686,7 @@
         <CoordinateFrame name="CFrame"><X>-8.960</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100027">
+    <Item class="Part" referent="RBX1100055">
       <Properties>
         <string name="Name">Handle</string>
         <bool name="Anchored">true</bool>
@@ -335,7 +699,7 @@
         <CoordinateFrame name="CFrame"><X>-10.000</X><Y>4.030</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100028">
+    <Item class="Part" referent="RBX1100056">
       <Properties>
         <string name="Name">PostLeft</string>
         <bool name="Anchored">true</bool>
@@ -348,7 +712,7 @@
         <CoordinateFrame name="CFrame"><X>-10.390</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100029">
+    <Item class="Part" referent="RBX1100057">
       <Properties>
         <string name="Name">PostRight</string>
         <bool name="Anchored">true</bool>
@@ -361,7 +725,7 @@
         <CoordinateFrame name="CFrame"><X>-9.610</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100030">
+    <Item class="Part" referent="RBX1100058">
       <Properties>
         <string name="Name">Ticket</string>
         <bool name="Anchored">true</bool>
@@ -375,7 +739,7 @@
       </Properties>
     </Item>
     </Item>
-    <Item class="Part" referent="RBX1100038">
+    <Item class="Part" referent="RBX1100066">
       <Properties>
         <string name="Name">QueueBag2</string>
         <bool name="Anchored">true</bool>
@@ -387,7 +751,7 @@
         <Vector3 name="size"><X>3.400</X><Y>2.200</Y><Z>1.800</Z></Vector3>
         <CoordinateFrame name="CFrame"><X>-15.000</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
-    <Item class="Part" referent="RBX1100032">
+    <Item class="Part" referent="RBX1100060">
       <Properties>
         <string name="Name">BandLeft</string>
         <bool name="Anchored">true</bool>
@@ -400,7 +764,7 @@
         <CoordinateFrame name="CFrame"><X>-16.040</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100033">
+    <Item class="Part" referent="RBX1100061">
       <Properties>
         <string name="Name">BandRight</string>
         <bool name="Anchored">true</bool>
@@ -413,7 +777,7 @@
         <CoordinateFrame name="CFrame"><X>-13.960</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100034">
+    <Item class="Part" referent="RBX1100062">
       <Properties>
         <string name="Name">Handle</string>
         <bool name="Anchored">true</bool>
@@ -426,7 +790,7 @@
         <CoordinateFrame name="CFrame"><X>-15.000</X><Y>4.030</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100035">
+    <Item class="Part" referent="RBX1100063">
       <Properties>
         <string name="Name">PostLeft</string>
         <bool name="Anchored">true</bool>
@@ -439,7 +803,7 @@
         <CoordinateFrame name="CFrame"><X>-15.390</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100036">
+    <Item class="Part" referent="RBX1100064">
       <Properties>
         <string name="Name">PostRight</string>
         <bool name="Anchored">true</bool>
@@ -452,7 +816,7 @@
         <CoordinateFrame name="CFrame"><X>-14.610</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100037">
+    <Item class="Part" referent="RBX1100065">
       <Properties>
         <string name="Name">Ticket</string>
         <bool name="Anchored">true</bool>
@@ -466,7 +830,7 @@
       </Properties>
     </Item>
     </Item>
-    <Item class="Part" referent="RBX1100045">
+    <Item class="Part" referent="RBX1100073">
       <Properties>
         <string name="Name">QueueBag3</string>
         <bool name="Anchored">true</bool>
@@ -478,7 +842,7 @@
         <Vector3 name="size"><X>3.400</X><Y>2.200</Y><Z>1.800</Z></Vector3>
         <CoordinateFrame name="CFrame"><X>-20.000</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
-    <Item class="Part" referent="RBX1100039">
+    <Item class="Part" referent="RBX1100067">
       <Properties>
         <string name="Name">BandLeft</string>
         <bool name="Anchored">true</bool>
@@ -491,7 +855,7 @@
         <CoordinateFrame name="CFrame"><X>-21.040</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100040">
+    <Item class="Part" referent="RBX1100068">
       <Properties>
         <string name="Name">BandRight</string>
         <bool name="Anchored">true</bool>
@@ -504,7 +868,7 @@
         <CoordinateFrame name="CFrame"><X>-18.960</X><Y>2.500</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100041">
+    <Item class="Part" referent="RBX1100069">
       <Properties>
         <string name="Name">Handle</string>
         <bool name="Anchored">true</bool>
@@ -517,7 +881,7 @@
         <CoordinateFrame name="CFrame"><X>-20.000</X><Y>4.030</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100042">
+    <Item class="Part" referent="RBX1100070">
       <Properties>
         <string name="Name">PostLeft</string>
         <bool name="Anchored">true</bool>
@@ -530,7 +894,7 @@
         <CoordinateFrame name="CFrame"><X>-20.390</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100043">
+    <Item class="Part" referent="RBX1100071">
       <Properties>
         <string name="Name">PostRight</string>
         <bool name="Anchored">true</bool>
@@ -543,7 +907,7 @@
         <CoordinateFrame name="CFrame"><X>-19.610</X><Y>3.820</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100044">
+    <Item class="Part" referent="RBX1100072">
       <Properties>
         <string name="Name">Ticket</string>
         <bool name="Anchored">true</bool>
@@ -557,7 +921,7 @@
       </Properties>
     </Item>
     </Item>
-    <Item class="Part" referent="RBX1100046">
+    <Item class="Part" referent="RBX1100074">
       <Properties>
         <string name="Name">OfficerDesk</string>
         <bool name="Anchored">true</bool>
@@ -570,7 +934,7 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>1.750</Y><Z>10.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100047">
+    <Item class="Part" referent="RBX1100075">
       <Properties>
         <string name="Name">SirenLight</string>
         <bool name="Anchored">true</bool>
@@ -583,7 +947,7 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>12.200</Y><Z>-4.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100048">
+    <Item class="Part" referent="RBX1100076">
       <Properties>
         <string name="Name">DetainChute</string>
         <bool name="Anchored">true</bool>
@@ -596,7 +960,7 @@
         <CoordinateFrame name="CFrame"><X>-28.000</X><Y>0.300</Y><Z>-12.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100049">
+    <Item class="Part" referent="RBX1100077">
       <Properties>
         <string name="Name">JailGlassWall</string>
         <bool name="Anchored">true</bool>
@@ -609,7 +973,7 @@
         <CoordinateFrame name="CFrame"><X>-28.000</X><Y>5.000</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100050">
+    <Item class="Part" referent="RBX1100078">
       <Properties>
         <string name="Name">BoardingGatePad</string>
         <bool name="Anchored">true</bool>
@@ -622,7 +986,7 @@
         <CoordinateFrame name="CFrame"><X>28.000</X><Y>0.300</Y><Z>-12.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100051">
+    <Item class="Part" referent="RBX1100079">
       <Properties>
         <string name="Name">BoardingArch</string>
         <bool name="Anchored">true</bool>
@@ -635,7 +999,7 @@
         <CoordinateFrame name="CFrame"><X>28.000</X><Y>10.000</Y><Z>-18.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="SpawnLocation" referent="RBX1100052">
+    <Item class="SpawnLocation" referent="RBX1100080">
       <Properties>
         <string name="Name">TerminalSpawn</string>
         <bool name="Anchored">true</bool>
@@ -649,8 +1013,8 @@
         <CoordinateFrame name="CFrame"><X>0.000</X><Y>0.500</Y><Z>22.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Model" referent="RBX1100065"><Properties><string name="Name">PassengerNPC</string></Properties>
-    <Item class="Part" referent="RBX1100053">
+    <Item class="Model" referent="RBX1100093"><Properties><string name="Name">PassengerNPC</string></Properties>
+    <Item class="Part" referent="RBX1100081">
       <Properties>
         <string name="Name">Torso</string>
         <bool name="Anchored">true</bool>
@@ -663,7 +1027,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>2.650</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100054">
+    <Item class="Part" referent="RBX1100082">
       <Properties>
         <string name="Name">Head</string>
         <bool name="Anchored">true</bool>
@@ -676,7 +1040,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>4.275</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100055">
+    <Item class="Part" referent="RBX1100083">
       <Properties>
         <string name="Name">Cap</string>
         <bool name="Anchored">true</bool>
@@ -689,7 +1053,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>4.970</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100056">
+    <Item class="Part" referent="RBX1100084">
       <Properties>
         <string name="Name">Visor</string>
         <bool name="Anchored">true</bool>
@@ -702,7 +1066,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>4.780</Y><Z>2.150</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100057">
+    <Item class="Part" referent="RBX1100085">
       <Properties>
         <string name="Name">LeftEye</string>
         <bool name="Anchored">true</bool>
@@ -715,7 +1079,7 @@
         <CoordinateFrame name="CFrame"><X>2.520</X><Y>4.310</Y><Z>2.370</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100058">
+    <Item class="Part" referent="RBX1100086">
       <Properties>
         <string name="Name">RightEye</string>
         <bool name="Anchored">true</bool>
@@ -728,7 +1092,7 @@
         <CoordinateFrame name="CFrame"><X>3.080</X><Y>4.310</Y><Z>2.370</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100059">
+    <Item class="Part" referent="RBX1100087">
       <Properties>
         <string name="Name">Smile</string>
         <bool name="Anchored">true</bool>
@@ -741,7 +1105,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>3.980</Y><Z>2.370</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100060">
+    <Item class="Part" referent="RBX1100088">
       <Properties>
         <string name="Name">Backpack</string>
         <bool name="Anchored">true</bool>
@@ -754,7 +1118,7 @@
         <CoordinateFrame name="CFrame"><X>2.800</X><Y>2.720</Y><Z>3.730</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100061">
+    <Item class="Part" referent="RBX1100089">
       <Properties>
         <string name="Name">LeftArm</string>
         <bool name="Anchored">true</bool>
@@ -767,7 +1131,7 @@
         <CoordinateFrame name="CFrame"><X>1.600</X><Y>2.680</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100062">
+    <Item class="Part" referent="RBX1100090">
       <Properties>
         <string name="Name">RightArm</string>
         <bool name="Anchored">true</bool>
@@ -780,7 +1144,7 @@
         <CoordinateFrame name="CFrame"><X>4.000</X><Y>2.680</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100063">
+    <Item class="Part" referent="RBX1100091">
       <Properties>
         <string name="Name">LeftLeg</string>
         <bool name="Anchored">true</bool>
@@ -793,7 +1157,7 @@
         <CoordinateFrame name="CFrame"><X>2.340</X><Y>0.850</Y><Z>3.000</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
       </Properties>
     </Item>
-    <Item class="Part" referent="RBX1100064">
+    <Item class="Part" referent="RBX1100092">
       <Properties>
         <string name="Name">RightLeg</string>
         <bool name="Anchored">true</bool>
@@ -809,14 +1173,14 @@
     </Item>
     </Item>
   </Item>
-  <Item class="Lighting" referent="RBX1100087"><Properties>
+  <Item class="Lighting" referent="RBX1100115"><Properties>
     <string name="Name">Lighting</string><float name="Brightness">2.6</float><float name="ClockTime">13.5</float>
     <Color3 name="Ambient"><R>0.627451</R><G>0.686275</G><B>0.764706</B></Color3>
     <Color3 name="OutdoorAmbient"><R>0.745098</R><G>0.803922</G><B>0.882353</B></Color3>
   </Properties></Item>
-  <Item class="ReplicatedStorage" referent="RBX1100088"><Properties><string name="Name">ReplicatedStorage</string></Properties>
-    <Item class="Folder" referent="RBX1100072"><Properties><string name="Name">Shared</string></Properties>
-    <Item class="ModuleScript" referent="RBX1100067">
+  <Item class="ReplicatedStorage" referent="RBX1100116"><Properties><string name="Name">ReplicatedStorage</string></Properties>
+    <Item class="Folder" referent="RBX1100100"><Properties><string name="Name">Shared</string></Properties>
+    <Item class="ModuleScript" referent="RBX1100095">
       <Properties><string name="Name">GameConfig</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/GameConfig.luau
 -- Dữ liệu vật phẩm soi X-Ray, câu khai báo, nâng cấp F2P & AI Bot cho Game 11: Airport Customs Chaos
@@ -944,6 +1308,13 @@ local GameConfig = {
 	DAILY_QUEST_REWARD = 300,
 }
 
+-- Chỉ dùng khi AI ra quyết định. Giữ nguyên xác suất cho va-li có tối đa một món cấm.
+function GameConfig.aiCatchChance(bannedCount: number, foil: boolean, foilLevel: number): number
+	local base = if bannedCount > 0 then (if foil then 0.28 else 0.62) else 0.14
+	local extra = math.max(0, bannedCount - 1) * 0.10
+	return math.clamp(base - foilLevel * 0.05 + extra, 0.08, 0.90)
+end
+
 function GameConfig.findSkin(id: string): Skin?
 	for _, skin in ipairs(GameConfig.SKINS) do
 		if skin.id == id then
@@ -956,7 +1327,7 @@ end
 return GameConfig
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100068">
+    <Item class="ModuleScript" referent="RBX1100096">
       <Properties><string name="Name">GameTypes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/GameTypes.luau
 -- Kiểu dữ liệu nghiêm ngặt cho Game 11: Airport Customs Chaos
@@ -1053,7 +1424,7 @@ export type StatePayload = {
 return {}
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100069">
+    <Item class="ModuleScript" referent="RBX1100097">
       <Properties><string name="Name">Localization</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/Localization.luau
 -- Song ngữ tự động EN/VI cho Game 11: Airport Customs Chaos
@@ -1183,8 +1554,8 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	mood_nervous = { en = "NERVOUS", vi = "LO LẮNG" },
 	mood_sweating = { en = "SWEATING", vi = "TOÁT MỒ HÔI" },
 	help_body = {
-		en = "1. OFFICER — Drag the slider. Green highlights organic items, orange outlines metal and red flags danger. Compare the scan with the claim, then approve or detain.\n2. Foil hides names. Look for soft or dense shapes. HD X-Ray Lv.2 or X-Ray Pro reveals names automatically.\n3. SMUGGLER — Pack up to 4 items. Foil masks contraband. Bots fill empty roles.\nPC · Q approve, E detain, Tab or B shop.",
-		vi = "1. HẢI QUAN — Kéo thanh trượt. Xanh làm rõ đồ hữu cơ, cam viền kim loại, đỏ báo nguy hiểm. So với lời khai rồi cho qua hoặc bắt giữ.\n2. Chì che tên món. Tìm bóng mềm hoặc đặc. X-Ray HD cấp 2 hoặc X-Ray Pro tự hiện tên.\n3. BUÔN LẬU — Xếp tối đa 4 món. Dùng chì che hàng lậu. Bot đảm nhận vai trống.\nPC · Q cho qua, E bắt giữ, Tab hoặc B mở cửa hàng.",
+		en = "1. OFFICER — Drag the slider. Green highlights organic items, orange outlines metal and red flags danger. Compare the scan with the claim, then approve or detain.\n2. Foil hides names. Look for soft or dense shapes. HD X-Ray Lv.2 or X-Ray Pro reveals names automatically.\n3. SMUGGLER — Pack up to 4 items. Bots fill empty roles. More banned items raise the risk of a bot catch.\nPC · Q approve, E detain, Tab or B shop.",
+		vi = "1. HẢI QUAN — Kéo thanh trượt. Xanh làm rõ đồ hữu cơ, cam viền kim loại, đỏ báo nguy hiểm. So với lời khai rồi cho qua hoặc bắt giữ.\n2. Chì che tên món. Tìm bóng mềm hoặc đặc. X-Ray HD cấp 2 hoặc X-Ray Pro tự hiện tên.\n3. BUÔN LẬU — Xếp tối đa 4 món. Bot thay vai trống. Càng nhiều hàng cấm, bot càng dễ bắt.\nPC · Q cho qua, E bắt giữ, Tab hoặc B mở cửa hàng.",
 	},
 }
 
@@ -1206,7 +1577,7 @@ end
 return Localization
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100070">
+    <Item class="ModuleScript" referent="RBX1100098">
       <Properties><string name="Name">MonetizationConfig</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/MonetizationConfig.luau
 -- Cấu hình GamePass & DevProduct F2P cho Game 11: Airport Customs Chaos
@@ -1241,7 +1612,7 @@ end
 return MonetizationConfig
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100071">
+    <Item class="ModuleScript" referent="RBX1100099">
       <Properties><string name="Name">RemoteNames</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/RemoteNames.luau
 -- Hợp đồng tên RemoteEvents cho Game 11: Airport Customs Chaos
@@ -1265,8 +1636,8 @@ return RemoteNames
     </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX1100089"><Properties><string name="Name">ServerScriptService</string></Properties>
-    <Item class="Script" referent="RBX1100082">
+  <Item class="ServerScriptService" referent="RBX1100117"><Properties><string name="Name">ServerScriptService</string></Properties>
+    <Item class="Script" referent="RBX1100110">
       <Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/init.server.luau
 -- Khởi chạy Server cho Game 11: Airport Customs Chaos
@@ -1482,7 +1853,7 @@ game:BindToClose(function()
 	DataProfileService.saveAllActive()
 end)
 ]]></ProtectedString></Properties>
-    <Item class="ModuleScript" referent="RBX1100073">
+    <Item class="ModuleScript" referent="RBX1100101">
       <Properties><string name="Name">AchievementService</string><ProtectedString name="Source"><![CDATA[--!strict
 local BadgeService = game:GetService("BadgeService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -1541,7 +1912,7 @@ end
 return AchievementService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100074">
+    <Item class="ModuleScript" referent="RBX1100102">
       <Properties><string name="Name">CustomsRoundService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/CustomsRoundService.luau
 -- Lõi gameplay: Xếp đồ va-li -> Soi X-Ray băng chuyền -> Duyệt / Bắt giữ -> ApplyImpulse lên máng giam giữ
@@ -1650,22 +2021,29 @@ local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
 	return nil
 end
 
-local function hasContraband(itemIds: { string }): (boolean, number)
-	local found = false
+local function hasContraband(itemIds: { string }): (boolean, number, number)
+	local bannedCount = 0
 	local value = 0
 	for _, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
 			value += spec.reward
 			if isBanned(spec) then
-				found = true
+				bannedCount += 1
 			end
 		end
 	end
-	return found, value
+	return bannedCount > 0, value, bannedCount
 end
 
+-- Mỗi lượt có tối đa ba bản X-Ray. Tách người xem, Hải Quan và Hải Quan xuyên chì.
+local scans: { [string]: { XrayBagEntry } } = {}
 local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, officer: boolean): { XrayBagEntry }
+	local view = if not officer then "spectator" elseif canPierceFoil then "focused" else "officer"
+	local cached = scans[view]
+	if cached then
+		return cached
+	end
 	local foilPresent = false
 	for _, id in ipairs(itemIds) do
 		if id == "lead_foil" then
@@ -1694,6 +2072,7 @@ local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, off
 			table.insert(entries, entry)
 		end
 	end
+	scans[view] = entries
 	return entries
 end
 
@@ -2119,6 +2498,7 @@ local function startInspection()
 		nextEventRound += rng:NextInteger(GameConfig.FLIGHT_EVENT_MIN_GAP, GameConfig.FLIGHT_EVENT_MAX_GAP)
 	end
 	local rush = flightEvent == "RUSH_HOUR"
+	table.clear(scans)
 	currentCase = table.remove(bagQueue, 1) or generateBotCase()
 	phase = "INSPECTION"
 	verdict = nil
@@ -2284,15 +2664,14 @@ function CustomsRoundService.handleOfficerDecision(player: Player, decision: "ap
 end
 
 local function autoDecision(): "approve" | "detain"
-	local guilty = hasContraband(currentCase.selectedIds)
+	local guilty, _, bannedCount = hasContraband(currentCase.selectedIds)
 	if currentCase.isBot then
 		return if guilty then "detain" else "approve"
 	end
 	local foil = table.find(currentCase.selectedIds, "lead_foil") ~= nil
 	local trav = Players:GetPlayerByUserId(currentCase.travelerId)
 	local foilLvl = if trav and playerRole[trav.UserId] then DataProfileService.get(trav).upgrades.foil_pro or 0 else 0
-	local baseCatch = if guilty then (if foil then 0.28 else 0.62) else 0.14
-	local catchChance = math.max(0.08, baseCatch - foilLvl * 0.05)
+	local catchChance = GameConfig.aiCatchChance(bannedCount, foil, foilLvl)
 	return if rng:NextNumber() < catchChance then "detain" else "approve"
 end
 
@@ -2337,7 +2716,7 @@ end
 return CustomsRoundService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100075">
+    <Item class="ModuleScript" referent="RBX1100103">
       <Properties><string name="Name">DataProfileService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/DataProfileService.luau
 -- Lưu trữ DataStoreService:UpdateAsync an toàn (tự fallback RAM trong Studio)
@@ -2949,7 +3328,7 @@ end
 return DataProfileService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100076">
+    <Item class="ModuleScript" referent="RBX1100104">
       <Properties><string name="Name">LeaderboardService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Điểm do server ghi nhận. Chỉ luồng nền mới gọi dịch vụ lưu trữ.
 local DataStoreService = game:GetService("DataStoreService")
@@ -3240,7 +3619,7 @@ end
 return LeaderboardService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100077">
+    <Item class="ModuleScript" referent="RBX1100105">
       <Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/MapBuilder.luau
 -- Dựng nhà ga sân bay sáng đẹp: Hàng chờ, Cổng X-Ray Conveyor, Quầy Hải Quan, Máng Giam Giữ & Cổng Lên Máy Bay
@@ -3319,6 +3698,36 @@ function MapBuilder.ensureMapBuilt(): Folder
 	makePart(folder, "RightWall", Vector3.new(2, 18, 64), Vector3.new(41, 9, 0), Color3.fromRGB(186, 230, 253), Enum.Material.Glass, true, 0.45)
 
 	-- Băng chuyền soi X-Ray trung tâm
+	-- Viền máy soi, lối đi và khung cửa cố định. Không chặn nhân vật hay va-li.
+	makePart(folder, "ScanGlowLeft", Vector3.new(0.36, 7.8, 0.14), Vector3.new(-5.32, 5.3, -5.69), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "BeltTrimLeft", Vector3.new(21.8, 0.16, 0.12), Vector3.new(-11, 0.95, -0.44), Color3.fromRGB(251, 191, 36), Enum.Material.Neon, false)
+	makePart(folder, "EntranceLaneLeft", Vector3.new(0.32, 0.05, 22), Vector3.new(-8.4, 0.03, 15), Color3.fromRGB(21, 42, 67), Enum.Material.SmoothPlastic, false)
+	makePart(folder, "EntryBeaconLeft", Vector3.new(0.32, 0.06, 3), Vector3.new(-8.4, 0.04, 2.5), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "BoardingPillarLeft", Vector3.new(0.95, 8.75, 1.8), Vector3.new(21.5, 4.375, -18), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "GateEdgeLeft", Vector3.new(0.38, 8.6, 0.12), Vector3.new(21.5, 4.3, -17.03), Color3.fromRGB(74, 222, 128), Enum.Material.Neon, false)
+	makePart(folder, "JailEdgeLeft", Vector3.new(0.34, 10, 0.9), Vector3.new(-35.22, 5, -18), Color3.fromRGB(251, 113, 133), Enum.Material.Neon, false)
+	makePart(folder, "WindowBeamLeft", Vector3.new(0.45, 1.1, 62), Vector3.new(-39.78, 17.45, 1), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostLeft1", Vector3.new(0.42, 17, 0.56), Vector3.new(-39.8, 8.5, -18), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostLeft2", Vector3.new(0.42, 17, 0.56), Vector3.new(-39.8, 8.5, 0), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostLeft3", Vector3.new(0.42, 17, 0.56), Vector3.new(-39.8, 8.5, 18), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "ScanGlowRight", Vector3.new(0.36, 7.8, 0.14), Vector3.new(5.32, 5.3, -5.69), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "BeltTrimRight", Vector3.new(21.8, 0.16, 0.12), Vector3.new(11, 0.95, -0.44), Color3.fromRGB(251, 191, 36), Enum.Material.Neon, false)
+	makePart(folder, "EntranceLaneRight", Vector3.new(0.32, 0.05, 22), Vector3.new(8.4, 0.03, 15), Color3.fromRGB(21, 42, 67), Enum.Material.SmoothPlastic, false)
+	makePart(folder, "EntryBeaconRight", Vector3.new(0.32, 0.06, 3), Vector3.new(8.4, 0.04, 2.5), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "BoardingPillarRight", Vector3.new(0.95, 8.75, 1.8), Vector3.new(34.5, 4.375, -18), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "GateEdgeRight", Vector3.new(0.38, 8.6, 0.12), Vector3.new(34.5, 4.3, -17.03), Color3.fromRGB(74, 222, 128), Enum.Material.Neon, false)
+	makePart(folder, "JailEdgeRight", Vector3.new(0.34, 10, 0.9), Vector3.new(-20.78, 5, -18), Color3.fromRGB(251, 113, 133), Enum.Material.Neon, false)
+	makePart(folder, "WindowBeamRight", Vector3.new(0.45, 1.1, 62), Vector3.new(39.78, 17.45, 1), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostRight1", Vector3.new(0.42, 17, 0.56), Vector3.new(39.8, 8.5, -18), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostRight2", Vector3.new(0.42, 17, 0.56), Vector3.new(39.8, 8.5, 0), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "WindowPostRight3", Vector3.new(0.42, 17, 0.56), Vector3.new(39.8, 8.5, 18), Color3.fromRGB(148, 176, 193), Enum.Material.Metal, false)
+	makePart(folder, "ScanHeader", Vector3.new(13.8, 0.32, 0.16), Vector3.new(0, 9.94, 0.09), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "DeskTop", Vector3.new(14.6, 0.24, 4.5), Vector3.new(0, 3.62, 10), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "DeskTrim", Vector3.new(13.2, 0.17, 0.1), Vector3.new(0, 3.07, 12.06), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
+	makePart(folder, "BackWallFascia", Vector3.new(80, 1.3, 0.6), Vector3.new(0, 17.3, -29.64), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "BoardingLight", Vector3.new(12, 0.32, 0.14), Vector3.new(28, 9.45, -16.92), Color3.fromRGB(74, 222, 128), Enum.Material.Neon, false)
+	makePart(folder, "JailHeader", Vector3.new(14.8, 0.65, 1.35), Vector3.new(-28, 10.35, -18), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+
 	makePart(folder, "XrayConveyor", Vector3.new(44, 1.4, 7), Vector3.new(0, 0.7, -4), Color3.fromRGB(30, 41, 59), Enum.Material.Asphalt)
 	makePart(folder, "XrayArchLeft", Vector3.new(2, 10, 1.4), Vector3.new(-6, 5, -6.5), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
 	makePart(folder, "XrayArchRight", Vector3.new(2, 10, 1.4), Vector3.new(6, 5, -6.5), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
@@ -3393,7 +3802,7 @@ end
 return MapBuilder
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100078">
+    <Item class="ModuleScript" referent="RBX1100106">
       <Properties><string name="Name">MonetizationService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/MonetizationService.luau
 -- Quản lý GamePass/DevProduct F2P với chốt chặn LIVE assetId <= 0
@@ -3593,7 +4002,7 @@ end
 return MonetizationService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100079">
+    <Item class="ModuleScript" referent="RBX1100107">
       <Properties><string name="Name">OnboardingService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Onboarding một lần cho mỗi người chơi. Các tên này là mã Analytics nội bộ.
 local AnalyticsService = game:GetService("AnalyticsService")
@@ -3659,7 +4068,7 @@ end
 return OnboardingService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100080">
+    <Item class="ModuleScript" referent="RBX1100108">
       <Properties><string name="Name">QueueVisuals</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Một hành khách đại diện cho va-li đang soi, kể cả lượt bot.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -3880,7 +4289,7 @@ end
 return QueueVisuals
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100081">
+    <Item class="ModuleScript" referent="RBX1100109">
       <Properties><string name="Name">SecurityGuard</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/SecurityGuard.luau
 -- Chống Exploit, NaN, rate-limit sliding window 1s và validate danh sách vật phẩm va-li
@@ -3982,8 +4391,8 @@ return SecurityGuard
     </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX1100090"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX1100091"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
-    <Item class="LocalScript" referent="RBX1100085">
+  <Item class="StarterPlayer" referent="RBX1100118"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX1100119"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
+    <Item class="LocalScript" referent="RBX1100113">
       <Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/init.client.luau
 -- Điểm khởi chạy Client cho Game 11: Airport Customs Chaos
@@ -4011,7 +4420,7 @@ HudController.init({
 	toastNotify = wr(RemoteNames.TOAST_NOTIFY),
 })
 ]]></ProtectedString></Properties>
-    <Item class="ModuleScript" referent="RBX1100083">
+    <Item class="ModuleScript" referent="RBX1100111">
       <Properties><string name="Name">EffectsAndAudioController</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/EffectsAndAudioController.luau
 -- SFX tổng hợp & cờ giảm chuyển động cho Game 11: Airport Customs Chaos
@@ -4342,7 +4751,7 @@ end
 return EffectsAndAudioController
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100084">
+    <Item class="ModuleScript" referent="RBX1100112">
       <Properties><string name="Name">HudController</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/HudController.luau
 -- Giao diện PC & Mobile (<=392px), chống mất click khi StateSync, có Help Modal & Shop song ngữ đầy đủ

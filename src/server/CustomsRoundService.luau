@@ -106,22 +106,29 @@ local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
 	return nil
 end
 
-local function hasContraband(itemIds: { string }): (boolean, number)
-	local found = false
+local function hasContraband(itemIds: { string }): (boolean, number, number)
+	local bannedCount = 0
 	local value = 0
 	for _, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
 			value += spec.reward
 			if isBanned(spec) then
-				found = true
+				bannedCount += 1
 			end
 		end
 	end
-	return found, value
+	return bannedCount > 0, value, bannedCount
 end
 
+-- Mỗi lượt có tối đa ba bản X-Ray. Tách người xem, Hải Quan và Hải Quan xuyên chì.
+local scans: { [string]: { XrayBagEntry } } = {}
 local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, officer: boolean): { XrayBagEntry }
+	local view = if not officer then "spectator" elseif canPierceFoil then "focused" else "officer"
+	local cached = scans[view]
+	if cached then
+		return cached
+	end
 	local foilPresent = false
 	for _, id in ipairs(itemIds) do
 		if id == "lead_foil" then
@@ -150,6 +157,7 @@ local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, off
 			table.insert(entries, entry)
 		end
 	end
+	scans[view] = entries
 	return entries
 end
 
@@ -575,6 +583,7 @@ local function startInspection()
 		nextEventRound += rng:NextInteger(GameConfig.FLIGHT_EVENT_MIN_GAP, GameConfig.FLIGHT_EVENT_MAX_GAP)
 	end
 	local rush = flightEvent == "RUSH_HOUR"
+	table.clear(scans)
 	currentCase = table.remove(bagQueue, 1) or generateBotCase()
 	phase = "INSPECTION"
 	verdict = nil
@@ -740,15 +749,14 @@ function CustomsRoundService.handleOfficerDecision(player: Player, decision: "ap
 end
 
 local function autoDecision(): "approve" | "detain"
-	local guilty = hasContraband(currentCase.selectedIds)
+	local guilty, _, bannedCount = hasContraband(currentCase.selectedIds)
 	if currentCase.isBot then
 		return if guilty then "detain" else "approve"
 	end
 	local foil = table.find(currentCase.selectedIds, "lead_foil") ~= nil
 	local trav = Players:GetPlayerByUserId(currentCase.travelerId)
 	local foilLvl = if trav and playerRole[trav.UserId] then DataProfileService.get(trav).upgrades.foil_pro or 0 else 0
-	local baseCatch = if guilty then (if foil then 0.28 else 0.62) else 0.14
-	local catchChance = math.max(0.08, baseCatch - foilLvl * 0.05)
+	local catchChance = GameConfig.aiCatchChance(bannedCount, foil, foilLvl)
 	return if rng:NextNumber() < catchChance then "detain" else "approve"
 end
 

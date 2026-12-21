@@ -3,13 +3,15 @@
   "tasks": [
     {
       "label": "1. Verify & Sync 3 Layers (Anti IDE Check)",
-      "type": "shell",
-      "command": "python tools/build_roblox_artifacts.py && python tools/verify_project.py",
+      "type": "process",
+      "command": "pwsh.exe",
+      "args": ["-NoProfile", "-Command", "python tools/build_roblox_artifacts.py; if ($LASTEXITCODE -eq 0) { python tools/verify_project.py }; exit $LASTEXITCODE"],
       "group": { "kind": "test", "isDefault": true },
       "presentation": { "reveal": "always", "panel": "shared" }
     },
     { "label": "2. Rojo Serve (Live Sync)", "type": "shell", "command": "rojo serve default.project.json", "isBackground": true },
     { "label": "3. Rebuild Artifacts", "type": "shell", "command": "python tools/build_roblox_artifacts.py", "group": "build" },
-    { "label": "4. Run Selene", "type": "shell", "command": "selene src" }
+    { "label": "4. Run Selene", "type": "shell", "command": "selene src" },
+    { "label": "5. Verify and open in Studio", "type": "process", "command": "pwsh.exe", "args": ["-NoProfile", "-File", "tools/playtest.ps1", "-OpenStudio"] }
   ]
 }
