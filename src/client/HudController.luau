@@ -1,0 +1,1465 @@
+--!strict
+-- src/client/HudController.luau
+-- Giao diện PC & Mobile (<=392px), chống mất click khi StateSync, có Help Modal & Shop song ngữ đầy đủ
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local GameTypes = require(Shared:WaitForChild("GameTypes"))
+local Localization = require(Shared:WaitForChild("Localization"))
+local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
+
+local EffectsAndAudioController = require(script.Parent:WaitForChild("EffectsAndAudioController"))
+
+type StatePayload = GameTypes.StatePayload
+type Lang = Localization.Lang
+
+export type ClientRemotes = {
+	submitBag: RemoteEvent,
+	interrogate: RemoteEvent,
+	officerDecision: RemoteEvent,
+	switchRole: RemoteEvent,
+	onboardingAction: RemoteEvent,
+	shopAction: RemoteEvent,
+	monetizeRequest: RemoteEvent,
+	setLanguage: RemoteEvent,
+	stateSync: RemoteEvent,
+	toastNotify: RemoteEvent,
+}
+
+local HudController = {}
+
+local function addCorner(p: GuiObject, r: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = p
+end
+
+local function addStroke(p: GuiObject, col: Color3, thick: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Color = col
+	s.Thickness = thick
+	s.Parent = p
+	return s
+end
+
+local function addTextLimit(obj: GuiObject, minSz: number, maxSz: number)
+	local tc = Instance.new("UITextSizeConstraint")
+	tc.MinTextSize = minSz
+	tc.MaxTextSize = maxSz
+	tc.Parent = obj
+end
+
+local function mkBtn(parent: Instance, name: string, txt: string, size: UDim2, pos: UDim2, bg: Color3, primary: boolean?): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = size
+	b.Position = pos
+	b.BackgroundColor3 = bg
+	b.TextColor3 = Color3.fromRGB(248, 250, 252)
+	b.Font = Enum.Font.GothamBold
+	b.TextScaled = true
+	b.Text = txt
+	b.Parent = parent
+	addCorner(b, 8)
+	addTextLimit(b, if primary then 13 else 10, if primary then 17 else 14)
+	return b
+end
+
+local function tintColor(tint: string): Color3
+	if tint == "OBSCURED" then
+		return Color3.fromRGB(100, 116, 139)
+	elseif tint == "DANGER" then
+		return Color3.fromRGB(239, 68, 68)
+	elseif tint == "METAL" then
+		return Color3.fromRGB(245, 158, 11)
+	end
+	return Color3.fromRGB(34, 197, 94)
+end
+
+local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEvent, menuOpen: () -> boolean)
+	local questions = GameConfig.INTERROGATION.QUESTIONS
+	local round = 0
+	local submittedRound = 0
+	local bar = Instance.new("Frame")
+	bar.Name = "InterrogationBanner"
+	bar.Size = UDim2.new(1, -16, 0, 44)
+	bar.Position = UDim2.new(0, 8, 0, -48)
+	bar.BackgroundColor3 = Color3.fromRGB(12, 26, 45)
+	bar.Visible = false
+	bar.Parent = deck
+	addCorner(bar, 9)
+
+	local function label(parent: Frame, name: string, size: UDim2, pos: UDim2): TextLabel
+		local text = Instance.new("TextLabel")
+		text.Name = name
+		text.Size = size
+		text.Position = pos
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBold
+		text.TextColor3 = Color3.fromRGB(241, 245, 249)
+		text.TextScaled = true
+		text.TextWrapped = true
+		text.Text = ""
+		text.Parent = parent
+		addTextLimit(text, 9, 14)
+		return text
+	end
+
+	local moodText = label(bar, "TravelerMood", UDim2.new(0.26, -6, 1, -6), UDim2.fromOffset(3, 3))
+	local dialogue = label(bar, "Exchange", UDim2.new(0.74, -8, 1, -4), UDim2.new(0.26, 4, 0, 2))
+	local popup = Instance.new("Frame")
+	popup.Name = "ReplyPopup"
+	popup.AnchorPoint = Vector2.new(0.5, 0.5)
+	popup.Position = UDim2.fromScale(0.5, 0.5)
+	popup.Size = UDim2.new(0.92, 0, 0, 142)
+	popup.BackgroundColor3 = Color3.fromRGB(9, 20, 39)
+	popup.Active = true
+	popup.Visible = false
+	popup.ZIndex = 10
+	popup.Parent = gui
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(460, 142)
+	limit.Parent = popup
+	addCorner(popup, 12)
+	addStroke(popup, Color3.fromRGB(56, 189, 248), 2)
+	local countdown = label(popup, "ReplyTime", UDim2.new(1, -20, 0, 22), UDim2.fromOffset(10, 8))
+	countdown.TextColor3 = Color3.fromRGB(253, 224, 71)
+	local prompt = label(popup, "Question", UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 32))
+	countdown.ZIndex = popup.ZIndex + 1
+	prompt.ZIndex = popup.ZIndex + 1
+	local asks: { TextButton } = {}
+	local replies: { TextButton } = {}
+	for i = 1, 2 do
+		local ask = mkBtn(bar, "Ask" .. i, "", UDim2.new(0.37, -5, 0, 38), UDim2.new(0.26 + (i - 1) * 0.37, 0, 0, 3), Color3.fromRGB(30, 64, 125))
+		ask.TextWrapped = true
+		ask.MouseButton1Click:Connect(function()
+			if bar.Visible and ask.Visible and not menuOpen() then
+				remote:FireServer("ask", i, round)
+			end
+		end)
+		asks[i] = ask
+		local answer = mkBtn(popup, "Reply" .. i, "", UDim2.new(0.5, -14, 0, 58), UDim2.new((i - 1) * 0.5, if i == 1 then 10 else 4, 0, 72), Color3.fromRGB(30, 64, 175))
+		answer.TextWrapped = true
+		answer.ZIndex = popup.ZIndex + 1
+		answer.MouseButton1Click:Connect(function()
+			if popup.Visible and submittedRound ~= round then
+				submittedRound = round
+				popup.Visible = false
+				remote:FireServer("answer", i, round)
+			end
+		end)
+		replies[i] = answer
+	end
+
+	return function(st: StatePayload, lang: Lang)
+		round = st.roundNumber
+		local exchange = st.interrogation
+		local officer = st.playerData.role == "OFFICER"
+		local inspecting = st.phase == "INSPECTION"
+		local canAsk = officer and inspecting and not exchange
+		local ownsBag = not officer and st.activeCase.selectedIds ~= nil
+		local answered = exchange ~= nil and exchange.replyKey ~= nil
+		bar.Visible = (officer and (inspecting or answered)) or (ownsBag and answered)
+		popup.Visible = ownsBag and inspecting and exchange ~= nil and not answered and exchange.secondsLeft > 0 and submittedRound ~= round
+		local mood = if exchange then exchange.mood else "CALM"
+		if mood == "SWEATING" then
+			moodText.Text = "💦 " .. Localization.t(lang, "mood_sweating")
+			moodText.TextColor3 = Color3.fromRGB(253, 151, 133)
+		elseif mood == "NERVOUS" then
+			moodText.Text = "💧 " .. Localization.t(lang, "mood_nervous")
+			moodText.TextColor3 = Color3.fromRGB(253, 211, 97)
+		else
+			moodText.Text = Localization.t(lang, "mood_calm")
+			moodText.TextColor3 = Color3.fromRGB(94, 234, 175)
+		end
+		for i, ask in ipairs(asks) do
+			ask.Visible = canAsk
+			ask.Text = Localization.t(lang, questions[i].prompt)
+		end
+		dialogue.Visible = exchange ~= nil
+		if not exchange then
+			return
+		end
+		local question = questions[exchange.question]
+		local line = Localization.t(lang, question.prompt)
+		local reply = exchange.replyKey
+		local response = if reply then Localization.t(lang, reply) else string.format(Localization.t(lang, "interrogate_wait"), exchange.secondsLeft)
+		dialogue.Text = line .. "\n" .. response
+		if popup.Visible then
+			prompt.Text = line
+			countdown.Text = string.format(Localization.t(lang, "interrogate_reply"), exchange.secondsLeft)
+			for i, button in ipairs(replies) do
+				button.Text = Localization.t(lang, question.replies[i])
+			end
+		end
+	end, popup, bar
+end
+
+local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject }, remote: RemoteEvent)
+	local pages = { store }
+	local tabs: { TextButton } = {}
+	local keys = { "tab_store", "tab_skins", "tab_achievements" }
+	local function selectPage(index: number)
+		for i, page in ipairs(pages) do
+			page.Visible = i == index
+			tabs[i].BackgroundColor3 = if i == index then Color3.fromRGB(14, 102, 126) else Color3.fromRGB(51, 65, 85)
+		end
+		for _, control in ipairs(footer) do
+			control.Visible = index == 1
+		end
+	end
+	for i, key in ipairs(keys) do
+		local tab = mkBtn(shop, key, "", UDim2.new(1 / 3, -10, 0, 40), UDim2.new((i - 1) / 3, 5, 0, 46), Color3.fromRGB(51, 65, 85))
+		tab.TextWrapped = true
+		tab.MouseButton1Click:Connect(function()
+			selectPage(i)
+		end)
+		table.insert(tabs, tab)
+		if i > 1 then
+			local page = Instance.new("ScrollingFrame")
+			page.Name = key .. "_list"
+			page.Position = store.Position
+			page.Size = UDim2.new(1, -24, 1, -104)
+			page.CanvasSize = UDim2.new()
+			page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			page.ScrollingDirection = Enum.ScrollingDirection.Y
+			page.BackgroundTransparency = 1
+			page.BorderSizePixel = 0
+			page.ScrollBarThickness = 5
+			page.Parent = shop
+			local layout = Instance.new("UIListLayout")
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Padding = UDim.new(0, 7)
+			layout.Parent = page
+			table.insert(pages, page)
+		end
+	end
+	selectPage(1)
+
+	local skins: { TextButton } = {}
+	local badges: { TextLabel } = {}
+	for i, spec in ipairs(GameConfig.SKINS) do
+		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 52), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		button.TextWrapped = true
+		button.LayoutOrder = i
+		local sample = Instance.new("Frame")
+		sample.Size = UDim2.new(0, 8, 1, -12)
+		sample.Position = UDim2.fromOffset(5, 6)
+		sample.BackgroundColor3 = spec.color
+		sample.Parent = button
+		addCorner(sample, 4)
+		addStroke(sample, spec.trim, 1)
+		button.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[2].Visible then
+				remote:FireServer("skin", spec.id)
+			end
+		end)
+		skins[i] = button
+	end
+	for i, spec in ipairs(GameConfig.ACHIEVEMENTS) do
+		local label = Instance.new("TextLabel")
+		label.Name = "Achievement_" .. spec.id
+		label.LayoutOrder = i
+		label.Size = UDim2.new(1, -10, 0, 48)
+		label.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+		label.TextWrapped = true
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.Parent = pages[3]
+		addTextLimit(label, 10, 14)
+		addCorner(label, 8)
+		badges[i] = label
+	end
+
+	return function(lang: Lang, data: GameTypes.PlayerSnapshot?)
+		for i, key in ipairs(keys) do
+			tabs[i].Text = Localization.t(lang, key)
+		end
+		if not data then
+			return
+		end
+		for i, spec in ipairs(GameConfig.SKINS) do
+			local equipped = data.equippedSkin == spec.id
+			local owned = data.ownedSkins[spec.id]
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local action = if equipped then Localization.t(lang, "skin_active")
+				elseif owned then Localization.t(lang, "skin_equip")
+				else string.format(Localization.t(lang, "skin_price"), spec.price)
+			skins[i].Text = name .. "\n" .. action
+			skins[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
+		end
+		local progress: { [string]: number } = {
+			sharp_eye = data.correctCalls, master_thief = data.smuggleWins,
+			winning_five = data.winStreak, terminal_tycoon = data.coins,
+		}
+		for i, spec in ipairs(GameConfig.ACHIEVEMENTS) do
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local done = data.achievements[spec.id]
+			if not done and spec.id == "foil_expert" then
+				name ..= "\n" .. Localization.t(lang, "foil_goal")
+			end
+			badges[i].TextColor3 = if done then Color3.fromRGB(253, 224, 71) else Color3.fromRGB(241, 245, 249)
+			badges[i].Text = if done then string.format(Localization.t(lang, "achievement_done"), name)
+				else string.format(Localization.t(lang, "achievement_goal"), name, progress[spec.id] or 0, spec.goal, spec.reward)
+		end
+	end
+end
+
+function HudController.init(remotes: ClientRemotes)
+	local plr = Players.LocalPlayer
+	local lang: Lang = Localization.detectLang(plr.LocaleId)
+	remotes.setLanguage:FireServer(lang)
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AirportCustomsHUD"
+	gui.ResetOnSpawn = false
+	gui.Parent = plr:WaitForChild("PlayerGui")
+
+	local top = Instance.new("Frame")
+	top.Name = "TopBar"
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	top.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	top.BackgroundTransparency = 0.08
+	top.Parent = gui
+	addCorner(top, 12)
+	addStroke(top, Color3.fromRGB(56, 189, 248), 1.5)
+	local topMax = Instance.new("UISizeConstraint")
+	topMax.MaxSize = Vector2.new(780, 148)
+	topMax.Parent = top
+
+	local lblStatus = Instance.new("TextLabel")
+	lblStatus.BackgroundTransparency = 1
+	lblStatus.TextColor3 = Color3.fromRGB(125, 211, 252)
+	lblStatus.Font = Enum.Font.GothamBold
+	lblStatus.TextScaled = true
+	lblStatus.TextWrapped = true
+	lblStatus.TextXAlignment = Enum.TextXAlignment.Left
+	lblStatus.Text = Localization.t(lang, "phase_inspect")
+	lblStatus.Parent = top
+	addTextLimit(lblStatus, 10, 14)
+
+	local lblCoins = Instance.new("TextLabel")
+	lblCoins.BackgroundTransparency = 1
+	lblCoins.TextColor3 = Color3.fromRGB(250, 204, 21)
+	lblCoins.Font = Enum.Font.GothamBold
+	lblCoins.TextScaled = true
+	lblCoins.TextWrapped = true
+	lblCoins.Text = ""
+	lblCoins.Parent = top
+	addTextLimit(lblCoins, 10, 13)
+
+	local btnSwap = mkBtn(top, "SwapBtn", Localization.t(lang, "btn_swap_role"), UDim2.new(), UDim2.new(), Color3.fromRGB(67, 56, 202))
+	local btnLang = mkBtn(top, "LangBtn", string.upper(lang), UDim2.new(), UDim2.new(), Color3.fromRGB(51, 65, 85))
+	local btnSfx = mkBtn(top, "SfxBtn", Localization.t(lang, "btn_sfx_on"), UDim2.new(), UDim2.new(), Color3.fromRGB(51, 65, 85))
+	local btnHelp = mkBtn(top, "HelpBtn", Localization.t(lang, "btn_help"), UDim2.new(), UDim2.new(), Color3.fromRGB(71, 85, 105))
+	local btnShop = mkBtn(top, "ShopBtn", Localization.t(lang, "btn_shop"), UDim2.new(), UDim2.new(), Color3.fromRGB(146, 64, 14))
+
+	local toast = Instance.new("TextLabel")
+	toast.AnchorPoint = Vector2.new(0.5, 0)
+	toast.Size = UDim2.new(0.92, 0, 0, 30)
+	toast.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+	toast.TextColor3 = Color3.fromRGB(254, 240, 138)
+	toast.Font = Enum.Font.GothamMedium
+	toast.TextScaled = true
+	toast.TextWrapped = true
+	toast.Visible = false
+	toast.Parent = gui
+	addCorner(toast, 8)
+	addTextLimit(toast, 9, 13)
+	local tmax = Instance.new("UISizeConstraint")
+	tmax.MaxSize = Vector2.new(520, 34)
+	tmax.Parent = toast
+
+	local notices: { string } = {}
+	local eventBadge = Instance.new("TextLabel")
+	eventBadge.Name = "FlightEventBadge"
+	eventBadge.AnchorPoint = Vector2.new(0.5, 0)
+	eventBadge.Size = UDim2.new(0.95, 0, 0, 32)
+	eventBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+	eventBadge.Font = Enum.Font.GothamBlack
+	eventBadge.TextScaled = true
+	eventBadge.TextWrapped = true
+	eventBadge.Text = ""
+	eventBadge.Visible = false
+	eventBadge.Parent = gui
+	addCorner(eventBadge, 8)
+	addTextLimit(eventBadge, 9, 15)
+	local eventMax = Instance.new("UISizeConstraint")
+	eventMax.MaxSize = Vector2.new(580, 32)
+	eventMax.Parent = eventBadge
+
+	local function positionNotices()
+		local y = top.Size.Y.Offset + 14
+		eventBadge.Position = UDim2.new(top.Position.X.Scale, 0, 0, y)
+		toast.Position = UDim2.new(top.Position.X.Scale, 0, 0, y + (if eventBadge.Visible then 38 else 0))
+	end
+
+	local function showEvent(event: GameTypes.FlightEvent?)
+		eventBadge.Visible = event ~= nil
+		positionNotices()
+		if event == "STRICT_ORGANIC_BAN" then
+			eventBadge.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+			eventBadge.Text = Localization.t(lang, "flight_organic")
+		elseif event == "DOUBLE_BOUNTY" then
+			eventBadge.BackgroundColor3 = Color3.fromRGB(146, 64, 14)
+			eventBadge.Text = Localization.t(lang, "flight_bounty")
+		elseif event == "RUSH_HOUR" then
+			eventBadge.BackgroundColor3 = Color3.fromRGB(109, 40, 217)
+			eventBadge.Text = Localization.t(lang, "flight_rush")
+		end
+	end
+
+	local function nextToast()
+		local msg = table.remove(notices, 1)
+		toast.Visible = msg ~= nil
+		if msg and gui.Parent then
+			toast.Text = msg
+			task.delay(2.3, nextToast)
+		end
+	end
+	local function showToast(msg: string)
+		if #notices < 8 then
+			table.insert(notices, msg)
+		end
+		if not toast.Visible then
+			nextToast()
+		end
+	end
+
+	local deck = Instance.new("Frame")
+	deck.AnchorPoint = Vector2.new(0.5, 1)
+	deck.Name = "ActionDeck"
+	deck.BackgroundColor3 = Color3.fromRGB(9, 15, 28)
+	deck.BackgroundTransparency = 0.08
+	deck.Parent = gui
+	addCorner(deck, 14)
+	addStroke(deck, Color3.fromRGB(56, 189, 248), 1.8)
+	local dmax = Instance.new("UISizeConstraint")
+	dmax.MaxSize = Vector2.new(760, 272)
+	dmax.Parent = deck
+
+	local queueLabel = Instance.new("TextLabel")
+	queueLabel.Size = UDim2.new(1, -16, 0, 20)
+	queueLabel.Position = UDim2.new(0, 8, 0, -24)
+	queueLabel.BackgroundColor3 = Color3.fromRGB(9, 15, 28)
+	queueLabel.TextColor3 = Color3.fromRGB(125, 211, 252)
+	queueLabel.Font = Enum.Font.GothamBold
+	queueLabel.TextScaled = true
+	queueLabel.Text = ""
+	queueLabel.Parent = deck
+	addCorner(queueLabel, 7)
+	addTextLimit(queueLabel, 9, 13)
+	local shop = Instance.new("Frame")
+	local helpModal = Instance.new("Frame")
+	local function menuOpen(): boolean
+		return shop.Visible or helpModal.Visible
+	end
+	local updateInterrogation, replyPopup, questionBar = createInterrogation(gui, deck, remotes.interrogate, menuOpen)
+	local function gameplayBlocked(): boolean
+		return menuOpen() or replyPopup.Visible
+	end
+
+	local banner = Instance.new("TextLabel")
+	banner.Size = UDim2.new(1, -20, 0, 22)
+	banner.Position = UDim2.new(0, 10, 0, 6)
+	banner.BackgroundTransparency = 1
+	banner.TextColor3 = Color3.fromRGB(226, 232, 240)
+	banner.Font = Enum.Font.GothamBold
+	banner.TextScaled = true
+	banner.TextWrapped = true
+	banner.TextXAlignment = Enum.TextXAlignment.Left
+	banner.Text = ""
+	banner.Parent = deck
+	addTextLimit(banner, 9, 13)
+
+	local xrayRow = Instance.new("Frame")
+	xrayRow.Size = UDim2.new(1, -16, 0, 68)
+	xrayRow.Position = UDim2.new(0, 8, 0, 32)
+	xrayRow.BackgroundColor3 = Color3.fromRGB(3, 18, 32)
+	xrayRow.Parent = deck
+	addCorner(xrayRow, 10)
+	addStroke(xrayRow, Color3.fromRGB(14, 165, 233), 1)
+	local xl = Instance.new("UIListLayout")
+	xl.FillDirection = Enum.FillDirection.Horizontal
+	xl.Padding = UDim.new(0, 6)
+	xl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	xl.VerticalAlignment = Enum.VerticalAlignment.Center
+	xl.Parent = xrayRow
+
+	local packList = Instance.new("ScrollingFrame")
+	packList.Name = "PackItems"
+	packList.Size = UDim2.new(1, -16, 1, -96)
+	packList.Position = xrayRow.Position
+	packList.BackgroundTransparency = 1
+	packList.BorderSizePixel = 0
+	packList.ScrollBarThickness = 5
+	packList.ScrollingDirection = Enum.ScrollingDirection.Y
+	packList.CanvasSize = UDim2.new()
+	packList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	packList.ScrollBarImageColor3 = Color3.fromRGB(125, 211, 252)
+	packList.Visible = false
+	packList.Parent = deck
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = packList
+	local grid = Instance.new("UIGridLayout")
+	grid.CellPadding = UDim2.fromOffset(8, 8)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = packList
+
+	local function slot(control: GuiObject, start: number, width: number, y: number)
+		control.Position = UDim2.new(start, 3, 0, y)
+		control.Size = UDim2.new(width, -6, 0, 44)
+	end
+
+	-- Màn hình ngang thấp cần chừa riêng một cột cho thông báo và hàng đợi.
+	local split = false
+	local function positionQueue()
+		queueLabel.Position = if split then UDim2.new(0, 8, 0, 228)
+			else UDim2.new(0, 8, 0, if questionBar.Visible then -72 else -24)
+	end
+
+	local function resizeHud()
+		local size = gui.AbsoluteSize
+		local compact = size.X < 720
+		split = size.Y < 480 and size.X >= 500
+		local center = if split then 0.20 else 0.5
+		top.Position = UDim2.new(center, 0, 0, 8)
+		eventBadge.Size = if split then UDim2.new(0.4, -12, 0, 32) else UDim2.new(0.95, 0, 0, 32)
+		toast.Size = if split then UDim2.new(0.4, -12, 0, 30) else UDim2.new(0.92, 0, 0, 30)
+		queueLabel.Parent = if split then top else deck
+		positionQueue()
+		if split then
+			top.Size = UDim2.new(0.4, -12, 0, 148)
+			slot(lblStatus, 0, 0.5, 4)
+			slot(lblCoins, 0.5, 0.5, 4)
+			slot(btnSwap, 0, 0.5, 52)
+			slot(btnShop, 0.5, 0.5, 52)
+			slot(btnHelp, 0, 0.4, 100)
+			slot(btnSfx, 0.4, 0.3, 100)
+			slot(btnLang, 0.7, 0.3, 100)
+		elseif compact then
+			top.Size = UDim2.new(0.96, 0, 0, 100)
+			slot(lblStatus, 0, 0.42, 4)
+			slot(lblCoins, 0.42, 0.40, 4)
+			slot(btnLang, 0.82, 0.18, 4)
+			slot(btnSwap, 0, 0.29, 52)
+			slot(btnShop, 0.29, 0.28, 52)
+			slot(btnHelp, 0.57, 0.25, 52)
+			slot(btnSfx, 0.82, 0.18, 52)
+		else
+			top.Size = UDim2.new(0.96, 0, 0, 52)
+			slot(lblStatus, 0, 0.21, 4)
+			slot(lblCoins, 0.21, 0.21, 4)
+			slot(btnSwap, 0.42, 0.14, 4)
+			slot(btnShop, 0.56, 0.13, 4)
+			slot(btnHelp, 0.69, 0.12, 4)
+			slot(btnSfx, 0.81, 0.10, 4)
+			slot(btnLang, 0.91, 0.09, 4)
+		end
+		positionNotices()
+		local width = if split then size.X * 0.6 - 12 else size.X
+		local columns = if width <= 480 then 2 elseif width < 720 then 3 else 4
+		grid.FillDirectionMaxCells = columns
+		grid.CellSize = UDim2.new(1 / columns, -8, 0, 48)
+		local tall = packList.Visible and size.Y >= 550
+		deck.Position = UDim2.new(if split then 0.7 else 0.5, 0, 1, -10)
+		deck.Size = if split then UDim2.new(0.6, -12, 0, 216) else UDim2.new(0.96, 0, 0, if tall then 272 else 216)
+	end
+	resizeHud()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHud)
+	packList:GetPropertyChangedSignal("Visible"):Connect(resizeHud)
+
+	-- Khoảng trống 16 px giữa hai phán quyết, cách thanh trượt 6 px.
+	local actionSize = UDim2.new(0.5, -16, 0, 50)
+	local btnApprove = mkBtn(deck, "ApproveBtn", Localization.t(lang, "btn_approve"), actionSize, UDim2.new(0, 8, 1, -58), Color3.fromRGB(21, 115, 65), true)
+	local btnDetain = mkBtn(deck, "DetainBtn", Localization.t(lang, "btn_detain"), actionSize, UDim2.new(0.5, 8, 1, -58), Color3.fromRGB(185, 28, 28), true)
+	local btnSendBag = mkBtn(deck, "SendBagBtn", Localization.t(lang, "btn_submit"), UDim2.new(1, -16, 0, 50), UDim2.new(0, 8, 1, -58), Color3.fromRGB(146, 64, 14), true)
+	btnApprove.Visible = false
+	btnDetain.Visible = false
+	btnSendBag.Visible = false
+
+	local packLocked = false
+	local jailed = false
+	local bailOffer = MonetizationConfig.DEV_PRODUCTS.bail_out
+	local showBail = bailOffer.assetId > 0 or MonetizationConfig.canUseStudioFreeTest()
+	local selectedPack: { string } = { "clothes", "chicken" }
+
+	btnSendBag.MouseButton1Click:Connect(function()
+		if gameplayBlocked() then
+			return
+		end
+		if jailed and btnSendBag.Active then
+			remotes.monetizeRequest:FireServer("product", "bail_out")
+			return
+		end
+		if packLocked then
+			return
+		end
+		if #selectedPack == 0 then
+			showToast(Localization.t(lang, "bag_empty"))
+			return
+		end
+		remotes.submitBag:FireServer(selectedPack)
+	end)
+	btnSwap.MouseButton1Click:Connect(function()
+		if gameplayBlocked() then
+			return
+		end
+		remotes.switchRole:FireServer()
+	end)
+
+	-- Shop modal (song ngữ + hiện cấp độ/giá + GamePasses + DevProducts + tiến độ quest)
+	shop.Name = "ShopModal"
+	shop.AnchorPoint = Vector2.new(0.5, 0.5)
+	shop.Position = UDim2.new(0.5, 0, 0.5, 0)
+	shop.Size = UDim2.new(0.92, 0, 1, -16)
+	shop.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	shop.Visible = false
+	shop.Parent = gui
+	addCorner(shop, 14)
+	addStroke(shop, Color3.fromRGB(56, 189, 248), 2)
+	local smax = Instance.new("UISizeConstraint")
+	smax.MaxSize = Vector2.new(440, 330)
+	smax.Parent = shop
+
+	local shopHeader = Instance.new("TextLabel")
+	shopHeader.Size = UDim2.new(1, -110, 0, 30)
+	shopHeader.Position = UDim2.new(0, 14, 0, 8)
+	shopHeader.BackgroundTransparency = 1
+	shopHeader.TextColor3 = Color3.fromRGB(125, 211, 252)
+	shopHeader.Font = Enum.Font.GothamBold
+	shopHeader.TextScaled = true
+	shopHeader.TextXAlignment = Enum.TextXAlignment.Left
+	shopHeader.Text = Localization.t(lang, "btn_shop")
+	shopHeader.Parent = shop
+	addTextLimit(shopHeader, 11, 16)
+
+	local closeShop = mkBtn(shop, "CloseShop", Localization.t(lang, "btn_close"), UDim2.new(0, 74, 0, 28), UDim2.new(1, -84, 0, 10), Color3.fromRGB(185, 28, 28))
+
+	local listScroll = Instance.new("ScrollingFrame")
+	listScroll.Size = UDim2.new(1, -24, 1, -186)
+	listScroll.Position = UDim2.new(0, 12, 0, 94)
+	listScroll.BackgroundTransparency = 1
+	listScroll.CanvasSize = UDim2.new()
+	listScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	listScroll.ScrollBarThickness = 4
+	listScroll.Parent = shop
+	local function storeOpen(): boolean
+		return shop.Visible and listScroll.Visible and not replyPopup.Visible
+	end
+	local ll = Instance.new("UIListLayout")
+	ll.Padding = UDim.new(0, 6)
+	ll.Parent = listScroll
+
+	local upgButtons: { [string]: { btn: TextButton, nameEn: string, nameVi: string, baseCost: number, stepCost: number, maxLevel: number } } = {}
+	for _, upg in ipairs(GameConfig.F2P_UPGRADES) do
+		local b = mkBtn(listScroll, "Upg_" .. upg.id, if lang == "vi" then upg.nameVi else upg.nameEn, UDim2.new(1, -8, 0, 34), UDim2.new(0, 0, 0, 0), Color3.fromRGB(30, 41, 59))
+		local uIdCopy = upg.id
+		b.MouseButton1Click:Connect(function()
+			if storeOpen() then
+				remotes.shopAction:FireServer("upgrade", uIdCopy)
+			end
+		end)
+		upgButtons[upg.id] = { btn = b, nameEn = upg.nameEn, nameVi = upg.nameVi, baseCost = upg.baseCost, stepCost = upg.stepCost, maxLevel = upg.maxLevel }
+	end
+	local bailButton: TextButton? = nil
+	local offerLabels: { [string]: () -> () } = {}
+	local ownedPasses: { [string]: boolean } = {}
+	local function addOffer(kind: string, key: string, spec: MonetizationConfig.Offer)
+		if spec.assetId <= 0 and not MonetizationConfig.canUseStudioFreeTest() then
+			return
+		end
+		local isPass = kind == "gamepass"
+		local color = if isPass then Color3.fromRGB(146, 64, 14) else Color3.fromRGB(14, 102, 126)
+		local btn = mkBtn(listScroll, (if isPass then "Pass_" else "Prod_") .. key, "", UDim2.new(1, -8, 0, 34), UDim2.new(), color)
+		if key == "bail_out" then
+			bailButton = btn
+			btn.Visible = false
+		elseif key == "vip_chief" then
+			btn.Size = UDim2.new(1, -8, 0, 54)
+			btn.TextWrapped = true
+		end
+		local function refreshLabel()
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local label = if isPass then string.format(Localization.t(lang, "pass_offer"), name) else name
+			local owned = ownedPasses[key] == true
+			btn.Active = not owned
+			btn.AutoButtonColor = not owned
+			btn.BackgroundColor3 = if owned then Color3.fromRGB(21, 115, 65) else color
+			btn.Text = if owned then string.format(Localization.t(lang, "pass_owned"), name)
+				elseif spec.assetId <= 0 then string.format(Localization.t(lang, "studio_offer"), label)
+				else string.format(Localization.t(lang, "robux_price"), label, spec.priceRobux)
+			if key == "vip_chief" then
+				btn.Text ..= "\n" .. Localization.t(lang, "vip_perks")
+			end
+		end
+		refreshLabel()
+		offerLabels[key] = refreshLabel
+		btn.MouseButton1Click:Connect(function()
+			if storeOpen() and btn.Visible and btn.Active then
+				remotes.monetizeRequest:FireServer(kind, key)
+			end
+		end)
+	end
+	for key, spec in pairs(MonetizationConfig.GAMEPASSES) do
+		addOffer("gamepass", key, spec)
+	end
+	for key, spec in pairs(MonetizationConfig.DEV_PRODUCTS) do
+		addOffer("product", key, spec)
+	end
+
+	local codeInput = Instance.new("TextBox")
+	codeInput.Name = "Giftcode"
+	codeInput.Size = UDim2.new(0.65, -20, 0, 36)
+	codeInput.Position = UDim2.new(0, 12, 1, -82)
+	codeInput.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+	codeInput.TextColor3 = Color3.fromRGB(248, 250, 252)
+	codeInput.PlaceholderColor3 = Color3.fromRGB(203, 213, 225)
+	codeInput.PlaceholderText = Localization.t(lang, "gift_placeholder")
+	codeInput.Text = ""
+	codeInput.ClearTextOnFocus = false
+	codeInput.Font = Enum.Font.Gotham
+	codeInput.TextSize = 13
+	codeInput.Parent = shop
+	addCorner(codeInput, 8)
+	local function hideShop()
+		if UserInputService:GetFocusedTextBox() == codeInput then
+			codeInput:ReleaseFocus(false)
+		end
+		shop.Visible = false
+	end
+	closeShop.MouseButton1Click:Connect(hideShop)
+	local btnRedeem = mkBtn(shop, "RedeemBtn", Localization.t(lang, "btn_redeem"), UDim2.new(0.35, -12, 0, 36), UDim2.new(0.65, 0, 1, -82), Color3.fromRGB(21, 115, 65))
+	btnRedeem.MouseButton1Click:Connect(function()
+		if storeOpen() and #codeInput.Text > 0 then
+			remotes.shopAction:FireServer("code", codeInput.Text)
+			codeInput.Text = ""
+		end
+	end)
+	local btnDaily = mkBtn(shop, "DailyBtn", Localization.t(lang, "btn_daily"), UDim2.new(0.5, -16, 0, 34), UDim2.new(0, 12, 1, -42), Color3.fromRGB(29, 78, 216))
+	btnDaily.MouseButton1Click:Connect(function()
+		if storeOpen() then
+			remotes.shopAction:FireServer("daily", "")
+		end
+	end)
+	local btnQuest = mkBtn(shop, "QuestBtn", Localization.t(lang, "quest"), UDim2.new(0.5, -16, 0, 34), UDim2.new(0.5, 4, 1, -42), Color3.fromRGB(126, 34, 206))
+	btnQuest.TextWrapped = true
+	btnQuest.MouseButton1Click:Connect(function()
+		if storeOpen() then
+			remotes.shopAction:FireServer("quest", "")
+		end
+	end)
+
+	local updateTabs = shopTabs(shop, listScroll, { codeInput, btnRedeem, btnDaily, btnQuest }, remotes.shopAction)
+	updateTabs(lang, nil)
+
+	-- Help Modal song ngữ EN/VI
+	helpModal.Name = "helpModal"
+	helpModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	helpModal.Position = UDim2.new(0.5, 0, 0.5, 0)
+	helpModal.Size = UDim2.new(0.9, 0, 0, 210)
+	helpModal.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	helpModal.Visible = false
+	helpModal.Parent = gui
+	addCorner(helpModal, 14)
+	addStroke(helpModal, Color3.fromRGB(56, 189, 248), 2)
+	local hmax = Instance.new("UISizeConstraint")
+	hmax.MaxSize = Vector2.new(430, 230)
+	hmax.Parent = helpModal
+
+	local helpText = Instance.new("TextLabel")
+	helpText.Size = UDim2.new(1, -24, 1, -54)
+	helpText.Position = UDim2.new(0, 12, 0, 12)
+	helpText.BackgroundTransparency = 1
+	helpText.TextColor3 = Color3.fromRGB(226, 232, 240)
+	helpText.Font = Enum.Font.Gotham
+	helpText.TextWrapped = true
+	helpText.TextScaled = true
+	addTextLimit(helpText, 9, 13)
+	helpText.TextYAlignment = Enum.TextYAlignment.Top
+	helpText.Text = Localization.t(lang, "help_body")
+	helpText.Parent = helpModal
+
+	local btnMotion = mkBtn(helpModal, "ReduceMotion", "", UDim2.new(0.65, -16, 0, 34), UDim2.new(0, 12, 1, -44), Color3.fromRGB(30, 58, 138))
+	local btnCloseHelp = mkBtn(helpModal, "CloseHelp", Localization.t(lang, "btn_close"), UDim2.new(0.35, -16, 0, 34), UDim2.new(0.65, 4, 1, -44), Color3.fromRGB(51, 65, 85))
+	btnCloseHelp.MouseButton1Click:Connect(function()
+		helpModal.Visible = false
+	end)
+
+	local stamp = Instance.new("Frame")
+	stamp.Name = "VerdictStamp"
+	stamp.Visible = false
+	stamp.AnchorPoint = Vector2.new(0.5, 0.5)
+	stamp.Position = UDim2.fromScale(0.5, 0.5)
+	stamp.Size = UDim2.fromScale(0.62, 0.14)
+	stamp.BackgroundColor3 = Color3.fromRGB(5, 14, 26)
+	stamp.BackgroundTransparency = 0.04
+	stamp.ZIndex = 8
+	stamp.Parent = gui
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(358, 98)
+	limit.Parent = stamp
+	local stampScale = Instance.new("UIScale")
+	stampScale.Parent = stamp
+	addCorner(stamp, 10)
+	local border = addStroke(stamp, Color3.new(1, 1, 1), 4)
+	local stampText = Instance.new("TextLabel")
+	stampText.Size = UDim2.new(1, -24, 1, -18)
+	stampText.Position = UDim2.fromOffset(12, 9)
+	stampText.BackgroundTransparency = 1
+	stampText.Font = Enum.Font.GothamBlack
+	stampText.TextScaled = true
+	stampText.Text = ""
+	stampText.ZIndex = 9
+	stampText.Parent = stamp
+
+	local function labelStamp(detained: boolean)
+		border.Color = if detained then Color3.fromRGB(255, 97, 87) else Color3.fromRGB(74, 252, 156)
+		stampText.TextColor3 = border.Color
+		stampText.Text = if detained then Localization.t(lang, "stamp_detained") else Localization.t(lang, "stamp_approved")
+	end
+
+	-- Thanh trượt nằm ngoài xrayRow để StateSync chỉ dựng lại các thẻ.
+	local config = GameConfig.XRAY_CONTRAST
+	local percent = config.DEFAULT
+	local autoFocus = false
+	local pointer: InputObject? = nil
+	local cards: { { entry: GameTypes.XrayBagEntry, chip: Frame, edge: UIStroke, text: TextLabel, shape: Frame } } = {}
+	local panel = Instance.new("Frame")
+	panel.Name = "ContrastSlider"
+	panel.Visible = false
+	panel.BackgroundTransparency = 1
+	panel.Position = UDim2.new(0, 10, 0, 104)
+	panel.Size = UDim2.new(1, -20, 0, 48)
+	panel.Parent = deck
+
+	local function contrastLabel(parent: GuiObject, x: number, width: number): TextLabel
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(x, 0)
+		label.Size = UDim2.new(width, 0, 0, 17)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(226, 232, 240)
+		label.Text = ""
+		label.Parent = parent
+		addTextLimit(label, 8, 11)
+		return label
+	end
+
+	local mode = contrastLabel(panel, 0, 0.25)
+	local value = contrastLabel(panel, 0, 0.25)
+	value.Position = UDim2.new(0, 0, 0, 20)
+	local hit = Instance.new("TextButton")
+	hit.Name = "ContrastDrag"
+	hit.Position = UDim2.fromScale(0.25, 0)
+	hit.Size = UDim2.fromScale(0.75, 1)
+	hit.Text = ""
+	hit.BackgroundTransparency = 1
+	hit.AutoButtonColor = false
+	hit.Parent = panel
+
+	local rail = Instance.new("Frame")
+	rail.Name = "Rail"
+	rail.BackgroundTransparency = 1
+	rail.Size = UDim2.new(1, -20, 0, 8)
+	rail.Position = UDim2.new(0, 10, 0, 26)
+	rail.Parent = hit
+	local function bandLabel(start: number, finish: number, tint: string): TextLabel
+		local segment = Instance.new("Frame")
+		segment.BackgroundColor3 = tintColor(tint)
+		segment.BorderSizePixel = 0
+		segment.Position = UDim2.fromScale(start / 100, 0)
+		segment.Size = UDim2.new((finish - start) / 100, -1, 1, 0)
+		segment.Parent = rail
+		addCorner(segment, 3)
+		local label = contrastLabel(rail, start / 100, (finish - start) / 100)
+		label.Position = UDim2.new(start / 100, 0, 0, -26)
+		return label
+	end
+	local low = bandLabel(0, config.METAL_START, "ORGANIC")
+	local mid = bandLabel(config.METAL_START, config.DANGER_START, "METAL")
+	local high = bandLabel(config.DANGER_START, 100, "DANGER")
+	local knob = Instance.new("Frame")
+	knob.Name = "Thumb"
+	knob.Size = UDim2.fromOffset(18, 18)
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.BackgroundColor3 = Color3.fromRGB(248, 250, 252)
+	knob.Parent = rail
+	addCorner(knob, 9)
+	addStroke(knob, Color3.fromRGB(15, 23, 42), 2)
+
+	-- Vệt quét là lớp phủ riêng, không chiếm vị trí trong UIListLayout.
+	local beam = Instance.new("Frame")
+	beam.Name = "ScanBeam"
+	beam.Size = UDim2.fromOffset(3, 60)
+	beam.BorderSizePixel = 0
+	beam.Visible = false
+	beam.ZIndex = 4
+	beam.Parent = deck
+	local halo = addStroke(beam, Color3.new(1, 1, 1), 4)
+	halo.Transparency = 0.7
+
+	local function paintContrast()
+		local band = if percent < config.METAL_START then "ORGANIC" elseif percent < config.DANGER_START then "METAL" else "DANGER"
+		local from = if band == "ORGANIC" then 0 elseif band == "METAL" then config.METAL_START else config.DANGER_START
+		local to = if band == "ORGANIC" then config.METAL_START elseif band == "METAL" then config.DANGER_START else 100
+		-- Bóng vật thể nét nhất ở giữa dải, không bao giờ thay bằng tên thật.
+		local focus = 1 - math.abs(2 * (percent - from) / (to - from) - 1)
+		local color = tintColor(band)
+		value.Text = tostring(percent) .. "%"
+		value.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
+		knob.Position = UDim2.fromScale(percent / 100, 0.5)
+		low.TextTransparency = if band == "ORGANIC" then 0 else 0.35
+		mid.TextTransparency = if band == "METAL" then 0 else 0.35
+		high.TextTransparency = if band == "DANGER" then 0 else 0.35
+		beam.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.65)
+		halo.Color = color
+		EffectsAndAudioController.setXrayGlow(GameConfig.MAP_FOLDER_NAME, color, percent / 100)
+		for _, card in ipairs(cards) do
+			local entry = card.entry
+			local soft = entry.foilHint == "SOFT" and band == "ORGANIC"
+			local dense = entry.foilHint == "DENSE" and band == "METAL"
+			local hint = entry.obscuredByFoil and (soft or dense)
+			local match = entry.xrayTint == band
+			local accent = if hint then color else tintColor(entry.xrayTint)
+			card.edge.Color = accent
+			card.edge.Thickness = if match or hint then 3 else 1
+			card.edge.Transparency = if match then 0 elseif hint then 0.55 - 0.42 * focus elseif autoFocus then 0.25 else 0.55
+			card.chip.BackgroundColor3 = Color3.fromRGB(12, 23, 40):Lerp(accent, if match then 0.42 else 0.14)
+			card.shape.Visible = hint
+			local text = if lang == "vi" then entry.labelVi else entry.labelEn
+			if hint then
+				card.shape.BackgroundColor3 = accent
+				card.shape.BackgroundTransparency = 0.92 - 0.18 * focus
+				text = if soft then Localization.t(lang, "xray_soft") else Localization.t(lang, "xray_dense")
+			elseif match and band == "DANGER" then
+				text = Localization.t(lang, "xray_warning") .. "\n" .. text
+			end
+			card.text.Text = text
+			card.text.TextTransparency = if match or autoFocus then 0 elseif hint then 0.12 - 0.1 * focus else 0.16
+		end
+	end
+
+	local sweep: RBXScriptConnection? = nil
+	local function stopScan()
+		pointer = nil
+		beam.Visible = false
+		if sweep then
+			sweep:Disconnect()
+			sweep = nil
+		end
+	end
+
+	local function slide(x: number)
+		local width = rail.AbsoluteSize.X
+		if width <= 0 then
+			return
+		end
+		local nextValue = math.round(math.clamp((x - rail.AbsolutePosition.X) / width, 0, 1) * 100)
+		if percent ~= nextValue then
+			percent = nextValue
+			paintContrast()
+		end
+		if not sweep and not EffectsAndAudioController.isMotionReduced() then
+			local progress = 0
+			beam.Position = UDim2.fromOffset(8, 36)
+			beam.Visible = true
+			sweep = RunService.PreRender:Connect(function(dt: number)
+				progress += dt / config.SWEEP_SECONDS
+				if progress >= 1 and not pointer then
+					stopScan()
+					return
+				end
+				beam.Position = UDim2.new(progress % 1, 8 - (progress % 1) * 19, 0, 36)
+			end)
+		end
+	end
+
+	local lastState: StatePayload? = nil
+	local reportedScan = false
+	local openedShop = false
+	local reportedShop = false
+	local function reportShop()
+		if openedShop and not reportedShop and lastState then
+			reportedShop = true
+			remotes.onboardingAction:FireServer("shop")
+		end
+	end
+
+	hit.InputBegan:Connect(function(input: InputObject)
+		if pointer or not panel.Visible or gameplayBlocked() then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			pointer = input
+			slide(input.Position.X)
+			local current = lastState
+			if not reportedScan and current and current.phase == "INSPECTION" and current.playerData.role == "OFFICER" then
+				reportedScan = true
+				remotes.onboardingAction:FireServer("scan", current.roundNumber)
+			end
+		end
+	end)
+	local moved = UserInputService.InputChanged:Connect(function(input: InputObject)
+		local active = pointer
+		if not active then
+			return
+		end
+		if active.UserInputType == Enum.UserInputType.Touch then
+			if input == active then
+				slide(input.Position.X)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+			slide(input.Position.X)
+		end
+	end)
+	local released = UserInputService.InputEnded:Connect(function(input: InputObject)
+		local active = pointer
+		if active and (input == active or (active.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+			pointer = nil
+		end
+	end)
+	local blurred = UserInputService.WindowFocusReleased:Connect(stopScan)
+	local function refreshMotion()
+		local reduced = EffectsAndAudioController.isMotionReduced()
+		btnMotion.Text = if reduced then Localization.t(lang, "motion_reduced") else Localization.t(lang, "motion_full")
+		btnMotion.BackgroundColor3 = if reduced then Color3.fromRGB(15, 105, 98) else Color3.fromRGB(30, 58, 138)
+		if reduced then
+			stopScan()
+		end
+	end
+	refreshMotion()
+	btnMotion.MouseButton1Click:Connect(function()
+		EffectsAndAudioController.setReduceMotion(not EffectsAndAudioController.isMotionReduced())
+		refreshMotion()
+	end)
+	local motionChanged = GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
+		EffectsAndAudioController.setReduceMotion(GuiService.ReducedMotionEnabled)
+		refreshMotion()
+	end)
+	gui.Destroying:Connect(function()
+		stopScan()
+		moved:Disconnect()
+		released:Disconnect()
+		blurred:Disconnect()
+		motionChanged:Disconnect()
+		EffectsAndAudioController.clearRound()
+		EffectsAndAudioController.resetXrayGlow()
+	end)
+
+	local function clearXray()
+		table.clear(cards)
+		for _, ch in ipairs(xrayRow:GetChildren()) do
+			if ch:IsA("GuiObject") then
+				ch:Destroy()
+			end
+		end
+	end
+
+	local packButtons: { [string]: { button: TextButton, title: TextLabel, edge: UIStroke, badge: TextLabel } } = {}
+	local function renderPackButtons()
+		for _, item in ipairs(GameConfig.ITEMS) do
+			local cell = packButtons[item.id]
+			local index = table.find(selectedPack, item.id)
+			cell.title.Text = if lang == "vi" then item.nameVi else item.nameEn
+			cell.title.Size = UDim2.new(1, if index then -36 else -10, 1, -6)
+			cell.badge.Visible = index ~= nil
+			cell.badge.Text = if index then tostring(index) else ""
+			cell.edge.Enabled = index ~= nil
+			cell.button.BackgroundColor3 = if index then Color3.fromRGB(12, 74, 110) else Color3.fromRGB(30, 41, 59)
+		end
+	end
+	for index, item in ipairs(GameConfig.ITEMS) do
+		local id = item.id
+		local b = mkBtn(packList, "Pick_" .. id, "", UDim2.new(), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		b.LayoutOrder = index
+		local edge = addStroke(b, Color3.fromRGB(103, 232, 249), 2)
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		local title = Instance.new("TextLabel")
+		title.Name = "ItemName"
+		title.Position = UDim2.fromOffset(5, 3)
+		title.BackgroundTransparency = 1
+		title.TextColor3 = Color3.fromRGB(248, 250, 252)
+		title.Font = Enum.Font.GothamMedium
+		title.TextScaled = true
+		title.TextWrapped = true
+		addTextLimit(title, 12, 15)
+		title.Parent = b
+		local badge = Instance.new("TextLabel")
+		badge.Name = "PickOrder"
+		badge.Position = UDim2.new(1, -27, 0.5, -11)
+		badge.Size = UDim2.fromOffset(22, 22)
+		badge.BackgroundColor3 = Color3.fromRGB(103, 232, 249)
+		badge.TextColor3 = Color3.fromRGB(9, 20, 39)
+		badge.Font = Enum.Font.GothamBold
+		badge.TextSize = 14
+		addCorner(badge, 11)
+		badge.Parent = b
+		packButtons[id] = { button = b, title = title, edge = edge, badge = badge }
+		b.MouseButton1Click:Connect(function()
+			if packLocked or gameplayBlocked() then
+				return
+			end
+			local picked = table.find(selectedPack, id)
+			if picked then
+				table.remove(selectedPack, picked)
+			elseif #selectedPack < GameConfig.MAX_BAG_ITEMS then
+				table.insert(selectedPack, id)
+			else
+				showToast(string.format(Localization.t(lang, "bag_full"), GameConfig.MAX_BAG_ITEMS))
+			end
+			renderPackButtons()
+			banner.Text = string.format(Localization.t(lang, "pack_hint"), #selectedPack)
+		end)
+	end
+
+	local lastUiSig = ""
+
+	local function syncPass(key: string, owned: boolean)
+		if ownedPasses[key] ~= owned then
+			ownedPasses[key] = owned
+			local refresh = offerLabels[key]
+			if refresh then
+				refresh()
+			end
+		end
+	end
+
+	local function refreshShop(st: StatePayload)
+		syncPass("vip_chief", st.playerData.vipPass)
+		syncPass("double_coins", st.playerData.doubleCoins)
+		syncPass("xray_pro", st.playerData.xrayProPass)
+		updateTabs(lang, st.playerData)
+		jailed = st.playerData.jailSeconds > 0
+		local bail = bailButton
+		if bail then
+			bail.Visible = jailed
+		end
+		if st.playerData.dailyQuestClaimed then
+			btnQuest.Text = Localization.t(lang, "quest_claimed")
+		else
+			btnQuest.Text = Localization.t(lang, "quest") .. " (" .. tostring(st.playerData.dailyQuestProgress) .. "/" .. tostring(st.playerData.dailyQuestGoal) .. ")"
+		end
+		for uId, info in pairs(upgButtons) do
+			local lvl = st.playerData.upgrades[uId] or 0
+			local label = if lang == "vi" then info.nameVi else info.nameEn
+			if lvl >= info.maxLevel then
+				info.btn.Text = string.format(Localization.t(lang, "upgrade_max"), label)
+			else
+				info.btn.Text = string.format(Localization.t(lang, "upgrade_price"), label, lvl, info.maxLevel, info.baseCost + lvl * info.stepCost)
+			end
+		end
+	end
+
+	local function applyState(st: StatePayload)
+		lastState = st
+		reportShop()
+		local roleText = if st.playerData.role == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
+		lblStatus.Text = string.format(Localization.t(lang, "role_timer"), roleText, st.phaseTimer)
+		lblCoins.Text = tostring(st.playerData.coins) .. " " .. Localization.t(lang, "coins") .. " | " .. tostring(st.playerData.reputation) .. "%"
+		refreshShop(st)
+		showEvent(st.flightEvent)
+		packList.Visible = st.playerData.role == "SMUGGLER"
+		xrayRow.Visible = not packList.Visible
+
+		local queueText = string.format(Localization.t(lang, "queue_count"), st.queueLength)
+		if st.nextRole then
+			local nextName = if st.nextRole == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
+			queueText ..= "   |   " .. string.format(Localization.t(lang, "role_pending"), nextName)
+		end
+		queueLabel.Text = queueText
+		updateInterrogation(st, lang)
+		if replyPopup.Visible then
+			hideShop()
+			helpModal.Visible = false
+		end
+		positionQueue()
+		local inspecting = st.phase == "INSPECTION"
+		local ownsBag = st.activeCase.selectedIds ~= nil
+		packLocked = jailed or ownsBag or st.queuePosition > 0 or st.nextRole ~= nil
+		if st.playerData.role == "OFFICER" then
+			btnApprove.Visible = inspecting
+			btnDetain.Visible = inspecting
+			btnSendBag.Visible = false
+			local decl = if lang == "vi" then st.activeCase.declarationVi else st.activeCase.declarationEn
+			local ban = if lang == "vi" then st.verdictBannerVi else st.verdictBannerEn
+			banner.Text = if inspecting then st.activeCase.travelerName .. ': "' .. decl .. '"' else ban
+
+			local canFocus = st.playerData.xrayProPass
+				or (st.playerData.upgrades.hd_xray or 0) >= GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL
+			local sig = "OFF|" .. lang .. "|" .. tostring(canFocus)
+			for _, entry in ipairs(st.activeCase.xrayEntries) do
+				sig ..= "|" .. entry.itemId .. ":" .. (entry.foilHint or "")
+			end
+			if sig ~= lastUiSig then
+				lastUiSig = sig
+				panel.Visible = true
+				autoFocus = canFocus
+				mode.Text = if autoFocus then Localization.t(lang, "xray_auto") else Localization.t(lang, "xray_contrast")
+				low.Text = Localization.t(lang, "xray_organic")
+				mid.Text = Localization.t(lang, "xray_metal")
+				high.Text = Localization.t(lang, "xray_danger")
+				clearXray()
+				for _, ent in ipairs(st.activeCase.xrayEntries) do
+					local chip = Instance.new("Frame")
+					chip.Size = UDim2.new(0.25, -8, 0, 54)
+					chip.Parent = xrayRow
+					addCorner(chip, 8)
+					local edge = addStroke(chip, tintColor(ent.xrayTint), 1)
+					local shape = Instance.new("Frame")
+					shape.AnchorPoint = Vector2.new(0.5, 0.5)
+					shape.Position = UDim2.fromScale(0.5, 0.5)
+					shape.Size = UDim2.fromOffset(42, 30)
+					shape.Visible = false
+					shape.Parent = chip
+					addCorner(shape, if ent.foilHint == "SOFT" then 15 else 3)
+					local txt = Instance.new("TextLabel")
+					txt.Size = UDim2.new(1, -6, 1, -6)
+					txt.Position = UDim2.new(0, 3, 0, 3)
+					txt.BackgroundTransparency = 1
+					txt.TextColor3 = Color3.fromRGB(255, 255, 255)
+					txt.Font = Enum.Font.GothamBold
+					txt.TextScaled = true
+					txt.TextWrapped = true
+					txt.Parent = chip
+					addTextLimit(txt, 8, 12)
+					table.insert(cards, { entry = ent, chip = chip, edge = edge, text = txt, shape = shape })
+				end
+				paintContrast()
+			end
+		else
+			if panel.Visible then
+				stopScan()
+				EffectsAndAudioController.resetXrayGlow()
+				panel.Visible = false
+			end
+			btnApprove.Visible = false
+			btnDetain.Visible = false
+			btnSendBag.Visible = true
+			btnSendBag.Active = not packLocked
+			btnSendBag.AutoButtonColor = not packLocked
+			btnSendBag.BackgroundColor3 = if packLocked then Color3.fromRGB(51, 65, 85) else Color3.fromRGB(146, 64, 14)
+			if ownsBag then
+				btnSendBag.Text = if inspecting then Localization.t(lang, "queue_scan") else Localization.t(lang, "queue_done")
+			elseif st.queuePosition > 0 then
+				btnSendBag.Text = string.format(Localization.t(lang, "queue_place"), st.queuePosition, st.queueLength)
+			elseif st.nextRole then
+				btnSendBag.Text = Localization.t(lang, "queue_locked")
+			else
+				btnSendBag.Text = Localization.t(lang, "btn_submit")
+			end
+			if packLocked then
+				banner.Text = if lang == "vi" then st.verdictBannerVi else st.verdictBannerEn
+			else
+				banner.Text = string.format(Localization.t(lang, "pack_hint"), #selectedPack)
+			end
+			if jailed then
+				banner.Text = string.format(Localization.t(lang, "jail_timer"), st.playerData.jailSeconds)
+				local credit = st.playerData.bailCredits
+				local canBail = showBail or credit > 0
+				btnSendBag.Active = canBail
+				btnSendBag.AutoButtonColor = canBail
+				btnSendBag.BackgroundColor3 = if canBail then Color3.fromRGB(14, 102, 126) else Color3.fromRGB(51, 65, 85)
+				local offerName = if lang == "vi" then bailOffer.nameVi else bailOffer.nameEn
+				btnSendBag.Text = if credit > 0 then string.format(Localization.t(lang, "bail_use"), credit)
+					elseif not showBail then banner.Text
+					elseif bailOffer.assetId <= 0 then string.format(Localization.t(lang, "studio_offer"), offerName)
+					else string.format(Localization.t(lang, "robux_price"), offerName, bailOffer.priceRobux)
+				local bail = bailButton
+				if bail then
+					bail.Text = btnSendBag.Text
+				end
+			end
+			local sig = "SMUG|" .. lang
+			if sig ~= lastUiSig then
+				lastUiSig = sig
+				clearXray()
+				renderPackButtons()
+			end
+		end
+	end
+
+	local function decide(decision: "approve" | "detain")
+		local current = lastState
+		if not current or current.phase ~= "INSPECTION" or current.playerData.role ~= "OFFICER" then
+			return
+		end
+		if gameplayBlocked() or UserInputService:GetFocusedTextBox() then
+			return
+		end
+		remotes.officerDecision:FireServer(decision, current.roundNumber)
+	end
+	btnApprove.MouseButton1Click:Connect(function()
+		decide("approve")
+	end)
+	btnDetain.MouseButton1Click:Connect(function()
+		decide("detain")
+	end)
+
+	local function toggleShop()
+		if replyPopup.Visible then
+			return
+		end
+		stopScan()
+		helpModal.Visible = false
+		if shop.Visible then
+			hideShop()
+		else
+			shop.Visible = true
+			openedShop = true
+			reportShop()
+		end
+	end
+	btnShop.MouseButton1Click:Connect(toggleShop)
+
+	local function typingOrMenu(): boolean
+		return UserInputService:GetFocusedTextBox() ~= nil or GuiService.MenuIsOpen
+	end
+	local keyboard = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or input.UserInputType ~= Enum.UserInputType.Keyboard or typingOrMenu() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Q then
+			decide("approve")
+		elseif input.KeyCode == Enum.KeyCode.E then
+			decide("detain")
+		elseif input.KeyCode == Enum.KeyCode.B then
+			toggleShop()
+		end
+	end)
+	-- Tab thường dùng cho danh sách người chơi. Chỉ giữ phím khi HUD nhận thao tác.
+	local tabAction = "AirportCustomsShop"
+	ContextActionService:BindActionAtPriority(tabAction, function(_, state)
+		if typingOrMenu() or replyPopup.Visible then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			toggleShop()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Tab)
+	gui.Destroying:Connect(function()
+		keyboard:Disconnect()
+		ContextActionService:UnbindAction(tabAction)
+	end)
+
+	btnHelp.MouseButton1Click:Connect(function()
+		if replyPopup.Visible then
+			return
+		end
+		stopScan()
+		hideShop()
+		helpModal.Visible = not helpModal.Visible
+	end)
+	btnSfx.MouseButton1Click:Connect(function()
+		local nxt = not EffectsAndAudioController.isSfxEnabled()
+		EffectsAndAudioController.setSfxEnabled(nxt)
+		btnSfx.Text = if nxt then Localization.t(lang, "btn_sfx_on") else Localization.t(lang, "btn_sfx_off")
+	end)
+	btnLang.MouseButton1Click:Connect(function()
+		lang = if lang == "en" then "vi" else "en"
+		btnLang.Text = string.upper(lang)
+		btnSfx.Text = if EffectsAndAudioController.isSfxEnabled() then Localization.t(lang, "btn_sfx_on") else Localization.t(lang, "btn_sfx_off")
+		shopHeader.Text = Localization.t(lang, "btn_shop")
+		closeShop.Text = Localization.t(lang, "btn_close")
+		btnRedeem.Text = Localization.t(lang, "btn_redeem")
+		btnDaily.Text = Localization.t(lang, "btn_daily")
+		for _, refreshLabel in pairs(offerLabels) do
+			refreshLabel()
+		end
+		btnHelp.Text = Localization.t(lang, "btn_help")
+		codeInput.PlaceholderText = Localization.t(lang, "gift_placeholder")
+		btnSwap.Text = Localization.t(lang, "btn_swap_role")
+		btnShop.Text = Localization.t(lang, "btn_shop")
+		btnApprove.Text = Localization.t(lang, "btn_approve")
+		btnDetain.Text = Localization.t(lang, "btn_detain")
+		btnSendBag.Text = Localization.t(lang, "btn_submit")
+		helpText.Text = Localization.t(lang, "help_body")
+		btnCloseHelp.Text = Localization.t(lang, "btn_close")
+		refreshMotion()
+		if stamp.Visible and lastState then
+			labelStamp(lastState.verdict == "detained")
+		end
+		lastUiSig = ""
+		if lastState then
+			applyState(lastState)
+		else
+			updateTabs(lang, nil)
+			lblStatus.Text = Localization.t(lang, "phase_inspect")
+			btnQuest.Text = Localization.t(lang, "quest")
+			for _, info in pairs(upgButtons) do
+				info.btn.Text = if lang == "vi" then info.nameVi else info.nameEn
+			end
+		end
+		remotes.setLanguage:FireServer(lang)
+	end)
+
+	-- Chỉ xử lý âm thanh khi nhận gói mới. Đổi ngôn ngữ không phát lại hiệu ứng.
+	local lastCueTimer = -1
+	local function playStateEffects(st: StatePayload, previous: StatePayload?)
+		local newPhase = not previous or previous.roundNumber ~= st.roundNumber or previous.phase ~= st.phase
+		local officer = st.playerData.role == "OFFICER"
+		if newPhase then
+			EffectsAndAudioController.clearRound()
+			lastCueTimer = -1
+			if st.phase == "INSPECTION" then
+				EffectsAndAudioController.playBagScan()
+			elseif st.phase == "VERDICT" then
+				if st.verdict == "approved" or st.verdict == "detained" then
+					local detained = st.verdict == "detained"
+					labelStamp(detained)
+					EffectsAndAudioController.showVerdict(GameConfig.MAP_FOLDER_NAME, detained, stamp, stampScale)
+					if detained then
+						EffectsAndAudioController.playDetainSiren()
+					else
+						EffectsAndAudioController.playApproveStamp()
+					end
+				elseif st.verdict == "wrong" and officer and st.madeDecision then
+					EffectsAndAudioController.playWrongBuzzer()
+				end
+			end
+		end
+		if officer and st.phase == "INSPECTION" and st.inspectionCue and st.phaseTimer ~= lastCueTimer then
+			lastCueTimer = st.phaseTimer
+			if st.inspectionCue == "tick" then
+				EffectsAndAudioController.playTickClock()
+			elseif st.inspectionCue == "cluck" then
+				EffectsAndAudioController.playChickenCluck()
+			end
+		end
+		if previous and st.playerData.coins > previous.playerData.coins then
+			EffectsAndAudioController.playCoinWin()
+		end
+	end
+
+	local stateConnection = remotes.stateSync.OnClientEvent:Connect(function(payload: unknown)
+		local st = payload :: StatePayload
+		local previous = lastState
+		applyState(st)
+		playStateEffects(st, previous)
+	end)
+
+	local toastConnection = remotes.toastNotify.OnClientEvent:Connect(function(msg: unknown)
+		if type(msg) == "string" then
+			showToast(msg :: string)
+		end
+	end)
+	gui.Destroying:Connect(function()
+		stateConnection:Disconnect()
+		toastConnection:Disconnect()
+	end)
+end
+
+return HudController
