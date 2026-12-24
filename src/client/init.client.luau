@@ -16,6 +16,7 @@ HudController.init({
 	submitBag = wr(RemoteNames.SUBMIT_BAG),
 	officerDecision = wr(RemoteNames.OFFICER_DECISION),
 	interrogate = wr(RemoteNames.INTERROGATE),
+	specialAction = wr(RemoteNames.SPECIAL_ACTION),
 	switchRole = wr(RemoteNames.SWITCH_ROLE),
 	onboardingAction = wr(RemoteNames.ONBOARDING_ACTION),
 	shopAction = wr(RemoteNames.SHOP_ACTION),

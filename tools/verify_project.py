@@ -17,16 +17,18 @@ PROJECT_NAME = "Game_11_Airport_Customs_Chaos"
 REQUIRED_FILES = [
     ".luaurc", "rokit.toml", "selene.toml", "default.project.json", ".vscode/tasks.json", ".gitignore",
     "GO_LIVE.md", "src/server/OnboardingService.luau",
-    "README.md", "AGENTS.md", "GDD_CHI_TIET.md", "MASTER_PROMPTS_5_PHA_ANTI_IDE.md",
+    "README.md", "AGENTS.md", "GDD_CHI_TIET.md", "MASTER_PROMPTS_5_PHA_ANTI_IDE.md", "QA_RELEASE_CHECKLIST.md",
     "STUDIO_COMMAND_BAR_BUILD_MAP.luau",
     f"{PROJECT_NAME}_MVP.rbxlx", f"{PROJECT_NAME}_Package.rbxmx", "sourcemap.json",
     "src/shared/GameTypes.luau", "src/shared/RemoteNames.luau", "src/shared/Localization.luau",
-    "src/shared/GameConfig.luau", "src/shared/MonetizationConfig.luau",
+    "src/shared/GameConfig.luau", "src/shared/DestinationConfig.luau", "src/shared/MonetizationConfig.luau",
     "src/server/MapBuilder.luau", "src/server/QueueVisuals.luau", "src/server/SecurityGuard.luau", "src/server/DataProfileService.luau",
     "src/server/MonetizationService.luau", "src/server/CustomsRoundService.luau", "src/server/init.server.luau",
     "src/server/LeaderboardService.luau", "src/server/AchievementService.luau",
-    "src/client/EffectsAndAudioController.luau", "src/client/HudController.luau", "src/client/init.client.luau",
-    "tools/build_roblox_artifacts.py", "tools/verify_project.py", "tools/test_security_fuzz.py", "tools/test_release.py",
+    "src/client/EffectsAndAudioController.luau", "src/client/XrayVisualizer.luau", "src/client/WorldSpectacleController.luau",
+    "src/client/HudController.luau", "src/client/init.client.luau",
+    "tools/map_manifest.json", "tools/build_roblox_artifacts.py", "tools/verify_project.py",
+    "tools/test_security_fuzz.py", "tools/test_release.py", "tools/test_comprehensive_audit.py",
     "tools/studio_probe.luau", "tools/playtest.ps1", "tools/test_playtest.py",
 ]
 
@@ -219,6 +221,10 @@ def main() -> None:
     names = [part.split('"')[1] for part in parts] + ["TerminalSpawn", "PassengerNPC"]
     assert sorted(names) == sorted(it.findtext("Properties/string[@name='Name']") for it in folder.findall("Item"))
     verify_landmarks(folder, builder, studio)
+    for display_name, gui_name in (("XrayWorldScreen", "WorldXrayDisplay"), ("FlightInfoBoard", "FlightBoard")):
+        panel = next(it for it in folder.findall("Item") if it.findtext("Properties/string[@name='Name']") == display_name)
+        gui = panel.find("Item[@class='SurfaceGui']")
+        assert gui is not None and gui.findtext("Properties/string[@name='Name']") == gui_name, f"Missing {gui_name}"
     details = re.findall(r'^\s*makePart\(bag, (.+)\)$', builder, re.M)
     assert details and details == re.findall(r'^\s*makePart\(bag, (.+)\)$', studio, re.M)
     for item in folder.findall("Item"):
@@ -327,8 +333,9 @@ def main() -> None:
         assert any(f'"{button}"' in line and "actionSize" in line for line in hud.splitlines()), button
     assert 'Instance.new("UIGridLayout")' in hud and 'packList.AutomaticCanvasSize = Enum.AutomaticSize.Y' in hud
     assert 'badge.Name = "PickOrder"' in hud and "Enum.ApplyStrokeMode.Border" in hud
-    for key in ("Q", "E", "B", "Tab"):
+    for key in ("Q", "E", "B", "M"):
         assert re.search(rf"Enum\.KeyCode\.{key}\b", hud)
+    assert "Enum.KeyCode.Tab" not in hud, "Do not hijack Roblox Tab PlayerList"
     assert "UserInputService:GetFocusedTextBox()" in hud and "keyboard:Disconnect()" in hud
     assert "helpModal" in hud and "addTextLimit" in hud
     print(f"[PASS] 7/10 {len(defined)} bilingual keys, mobile HUD, shortcuts and Help Modal verified")
@@ -378,6 +385,21 @@ def main() -> None:
         r = subprocess.run([rojo, "build", "default.project.json", "-o", str(out)], cwd=ROOT, env=env, capture_output=True, text=True)
         assert r.returncode == 0 and out.is_file() and out.stat().st_size > 0, f"Rojo failed:\n{r.stdout}\n{r.stderr}"
     print("[PASS] 10/10 Rojo build verified")
+
+    lsp = env.get("LUAU_LSP_BIN")
+    if not (lsp and Path(lsp).exists()):
+        lsp = shutil.which("luau-lsp", path=env["PATH"])
+    defs = env.get("LUAU_DEFS")
+    if lsp and defs and Path(defs).exists():
+        r = subprocess.run([lsp, "analyze", "--platform=roblox", f"--definitions={defs}", "--sourcemap=sourcemap.json", "src"],
+                           cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
+        out = (r.stdout or "") + (r.stderr or "")
+        errs = [ln for ln in out.splitlines() if re.search(r"TypeError|SyntaxError|DeprecatedApi|UnknownGlobal|Sourcemap parsing failed", ln)]
+        assert not errs, "luau-lsp errors:\n" + "\n".join(errs[:40])
+        print("[PASS] Extra: luau-lsp strict type check (0 errors, sourcemap synced)")
+    else:
+        print("[INFO] luau-lsp skipped (set LUAU_LSP_BIN & LUAU_DEFS)")
+
     print(f"=== ALL 10/10 CHECKS PASSED: {PROJECT_NAME} ===")
 
 

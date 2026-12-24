@@ -9,10 +9,12 @@ export type Verdict = "approved" | "detained" | "wrong"
 export type InspectionCue = "tick" | "cluck"
 export type FlightEvent = "DOUBLE_BOUNTY" | "STRICT_ORGANIC_BAN" | "RUSH_HOUR"
 export type XrayTint = "ORGANIC" | "METAL" | "DANGER"
+export type DestinationId = "STANDARD" | "TOKYO" | "TROPICAL" | "ROYAL_GALA" | "TOY_FAIR"
 
 export type BaggageItemSpec = {
 	id: string,
 	seasonTag: string?,
+	unlockRank: number,
 	nameEn: string,
 	nameVi: string,
 	contraband: boolean,
@@ -40,6 +42,11 @@ export type ActiveCase = {
 	-- Chỉ có trong StateSync gửi cho hành khách sở hữu va-li.
 	selectedIds: { string }?,
 	isBot: boolean,
+	dutyOfficerId: number?,
+	destinationId: DestinationId?,
+	k9OrganicAlert: boolean?,
+	detainedUserId: number?,
+	stickerId: string?,
 }
 
 export type PlayerSnapshot = {
@@ -47,18 +54,31 @@ export type PlayerSnapshot = {
 	role: RoleKind,
 	correctCalls: number,
 	smuggleWins: number,
+	careerScore: number,
+	rankIndex: number,
 	reputation: number,
 	ownedSkins: { [string]: boolean },
 	equippedSkin: string,
+	ownedStamps: { [string]: boolean },
+	equippedStamp: string,
+	ownedStickers: { [string]: boolean },
+	equippedSticker: string,
 	achievements: { [string]: boolean },
+	seasonXp: number,
+	seasonClaimed: { [number]: boolean },
 	winStreak: number,
 	jailSeconds: number,
+	jailHits: number,
 	bailCredits: number,
 	streak: number,
 	upgrades: { [string]: number },
 	dailyQuestProgress: number,
 	dailyQuestGoal: number,
 	dailyQuestClaimed: boolean,
+	tutorialDone: boolean,
+	saveWarning: boolean,
+	isDutyOfficer: boolean,
+	canK9Sniff: boolean,
 	vipPass: boolean,
 	doubleCoins: boolean,
 	xrayProPass: boolean,
@@ -70,12 +90,16 @@ export type Interrogation = {
 	replyKey: string?,
 	secondsLeft: number,
 	mood: TravelerMood,
+	contradiction: boolean?,
 }
 
 export type StatePayload = {
 	phase: RoundPhase,
 	interrogation: Interrogation?,
 	flightEvent: FlightEvent?,
+	destinationId: DestinationId,
+	k9OrganicHint: boolean?,
+	detainedUserId: number?,
 	verdict: Verdict?,
 	madeDecision: boolean,
 	inspectionCue: InspectionCue?,

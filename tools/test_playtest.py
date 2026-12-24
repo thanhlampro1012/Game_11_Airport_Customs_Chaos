@@ -37,6 +37,9 @@ function CFrame.new(x,y,z) return setmetatable({Position=if type(x)=="table" the
 function CFrame.Angles() return CFrame.new() end
 function cf:ToObjectSpace(b) return CFrame.new(b.Position-self.Position) end
 function cf.__mul(a,b) return CFrame.new(a.Position+b.Position) end
+local UDim = {new = function(scale, offset) return {Scale=scale, Offset=offset} end}
+function UDim2.new(xs,xo,ys,yo) return {X=UDim.new(xs,xo), Y=UDim.new(ys,yo)} end
+function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 local impulses=0
 local function group()
  local t={children={}}
@@ -49,7 +52,10 @@ local map=group()
 local npc=group()
 map.children.PassengerNPC=npc
 local function part(parent,name,x,y,z,sx,sy,sz)
- local t={children={},WaitForChild=group().WaitForChild,Name=name,Size=Vector3.new(sx,sy,sz),Anchored=true,Color=Vector3.zero,CFrame=CFrame.new(x,y,z),AssemblyMass=2,AssemblyLinearVelocity=Vector3.zero}
+ local t=group()
+ t.Name, t.Size, t.Anchored = name, Vector3.new(sx,sy,sz), true
+ t.Color, t.CFrame = Vector3.zero, CFrame.new(x,y,z)
+ t.AssemblyMass, t.AssemblyLinearVelocity = 2, Vector3.zero
  function t:IsA(n) return n=="BasePart" end
  function t:SetNetworkOwner(p) assert(not self.Anchored and not p) end
  function t:ApplyImpulse(v)
@@ -112,6 +118,10 @@ local function decide(action)
     assert(states[1].phase == "INSPECTION")
     svc.handleOfficerDecision(officer, action, current)
     assert(states[1].phase == "VERDICT")
+    if count==3 and current==3 then
+        -- 155 + 10 + 40, plus 50 for contraband, at starting reputation x1.2.
+        assert(states[2].verdictBannerEn == string.format(modules.Localization.t("en","verdict_boarding"),306))
+    end
     tick(5.1)
     assert(states[1].phase=="INSPECTION" and states[1].roundNumber==current+1)
 end
@@ -119,8 +129,10 @@ assert(states[1].activeCase.isBot)
 decide("approve")
 for i=2,count do
     local p = list[i]
-    dp.addCoins(p, 2000, false)
-    dp.equipSkin(p, config.SKINS[1+(i-2)%5].id, "vi")
+    local skin = config.SKINS[1+(i-2)%#config.SKINS]
+    dp.addCoins(p, math.max(0, skin.price - dp.get(p).coins), false)
+    dp.equipSkin(p, skin.id, "vi")
+    assert(dp.get(p).equippedSkin == skin.id, "failed to equip "..skin.id)
     svc.handleSubmitBag(p, {"gold_brick", "lead_foil", "laptop"})
     svc.handleSubmitBag(p, {"bread"})
     assert(states[i].queuePosition==i-1)
@@ -131,7 +143,7 @@ for i=2,count do
     local st = states[1]
     local bag = st.activeCase
     assert(bag.travelerId==i and states[i].activeCase.selectedIds[1]=="gold_brick")
-    assert(map.children.SuitcaseProp.Color == config.SKINS[1+(i-2)%5].color)
+    assert(map.children.SuitcaseProp.Color == config.SKINS[1+(i-2)%#config.SKINS].color)
     assert(bag.xrayEntries[1].itemId=="obscured" and bag.xrayEntries[1].foilHint=="DENSE")
     tick(0.6)
     assert(states[1].activeCase.xrayEntries == bag.xrayEntries, "reused scan")
@@ -147,6 +159,57 @@ for i=2,count do
 end
 decide("detain")
 assert(states[1].activeCase.isBot)
+if count==2 then
+    local traveler, dest = list[2], modules.DestinationConfig
+    local before = states[2].playerData
+    assert(svc.isDetained(traveler))
+    now += 2
+    svc.handleSpecialAction(traveler,"jail_hit",1)
+    assert(states[2].playerData.jailSeconds == before.jailSeconds - config.JAIL_MINI_REDUCE_SEC)
+    tick(config.DETENTION_SEC - 5.1 - config.JAIL_MINI_REDUCE_SEC - 0.4)
+    svc.refresh(traveler)
+    assert(states[2].playerData.jailSeconds == 1)
+    now += 2
+    svc.handleSpecialAction(traveler,"jail_hit",1)
+    assert(not svc.isDetained(traveler) and states[2].playerData.jailSeconds == 0)
+    assert(states[2].playerData.reputation == before.reputation, "mini-game must not refund bail")
+
+    while states[1].roundNumber < 2*dest.ROTATION_ROUNDS do decide("approve") end
+    local selection = {"clothes", "robo_cat", "laptop", "karaoke_speaker"}
+    local rank = states[2].playerData.rankIndex
+    assert(states[2].destinationId == "TOKYO" and rank == 0)
+    dest.pruneLockedItems(states[2].destinationId, rank, selection)
+    assert(#selection == 4)
+    decide("approve")
+    assert(states[2].destinationId == "TROPICAL")
+    svc.handleSubmitBag(traveler,selection)
+    assert(states[2].queuePosition == 0)
+    local earned = table.clone(selection)
+    dest.pruneLockedItems(states[2].destinationId, 2, earned)
+    assert(#earned == 4, "permanent rank unlocks must survive rotation")
+    dest.pruneLockedItems(states[2].destinationId, rank, selection)
+    assert(table.concat(selection,",") == "clothes,laptop")
+    svc.handleSubmitBag(traveler,selection)
+    assert(states[2].queuePosition == 1)
+    print("[PASS] Jail countdown, immediate release and Tokyo to Tropical selection")
+
+    while states[1].roundNumber < 3*dest.ROTATION_ROUNDS do decide("approve") end
+    svc.handleSubmitBag(traveler,{"laptop"})
+    decide("approve")
+    assert(states[2].destinationId == "ROYAL_GALA" and states[2].activeCase.travelerId == 2)
+    assert(config.reputationMultiplier(states[2].playerData.reputation) == 1)
+    local multiplier = if states[2].flightEvent == "DOUBLE_BOUNTY" then 2 else 1
+    local balance = dp.get(traveler).coins
+    decide("approve")
+    assert(dp.get(traveler).coins - balance == math.floor((40+40)*1.4)*multiplier, "Royal Gala reward")
+    svc.handleSubmitBag(traveler,{"gold_brick"})
+    decide("approve")
+    assert(states[2].destinationId == "ROYAL_GALA" and states[2].activeCase.travelerId == 2)
+    balance = dp.get(traveler).coins
+    decide("detain")
+    assert(balance - dp.get(traveler).coins == math.floor(math.floor(85*1.4)*0.5), "Royal Gala fine")
+    print("[PASS] Royal Gala reward and confiscation fine")
+end
 if count==1 then
     svc.handleSwitchRole(officer)
     decide("approve")
@@ -174,6 +237,7 @@ if count==12 then
     assert(#widgets==created and impulses>=150)
     print(string.format("[PASS] 300 more rounds, 3 events, %d impulses, no new mock instances, peak sampled Luau heap %d KB",impulses,heap))
 end
+assert(config.aiCatchChance(0,true,0)==0.14)
 assert(math.abs(config.aiCatchChance(1,true,0)-0.28)<1e-6)
 assert(math.abs(config.aiCatchChance(3,true,0)-0.48)<1e-6)
 assert(config.aiCatchChance(4,false,0)<=0.9 and config.aiCatchChance(1,true,5)==0.08)

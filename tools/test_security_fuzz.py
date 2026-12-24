@@ -13,9 +13,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("shared/GameConfig", "shared/Localization", "shared/MonetizationConfig",
+MODULES = ("shared/GameTypes", "shared/GameConfig", "shared/DestinationConfig", "shared/Localization", "shared/MonetizationConfig",
            "server/SecurityGuard", "server/DataProfileService", "server/MonetizationService",
-           "shared/GameTypes", "server/LeaderboardService", "server/OnboardingService")
+           "server/LeaderboardService", "server/OnboardingService")
 
 STUBS = r"""--!strict
 local now, day = 0, 20000

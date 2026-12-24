@@ -6,16 +6,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local GameTypes = require(Shared:WaitForChild("GameTypes"))
 local Localization = require(Shared:WaitForChild("Localization"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 
 local EffectsAndAudioController = require(script.Parent:WaitForChild("EffectsAndAudioController"))
+local XrayVisualizer = require(script.Parent:WaitForChild("XrayVisualizer"))
+local WorldSpectacleController = require(script.Parent:WaitForChild("WorldSpectacleController"))
 
 type StatePayload = GameTypes.StatePayload
 type Lang = Localization.Lang
@@ -23,6 +25,7 @@ type Lang = Localization.Lang
 export type ClientRemotes = {
 	submitBag: RemoteEvent,
 	interrogate: RemoteEvent,
+	specialAction: RemoteEvent,
 	officerDecision: RemoteEvent,
 	switchRole: RemoteEvent,
 	onboardingAction: RemoteEvent,
@@ -135,13 +138,14 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 	countdown.ZIndex = popup.ZIndex + 1
 	prompt.ZIndex = popup.ZIndex + 1
 	local asks: { TextButton } = {}
+	local askIndices: { number } = { 1, 2 }
 	local replies: { TextButton } = {}
 	for i = 1, 2 do
 		local ask = mkBtn(bar, "Ask" .. i, "", UDim2.new(0.37, -5, 0, 38), UDim2.new(0.26 + (i - 1) * 0.37, 0, 0, 3), Color3.fromRGB(30, 64, 125))
 		ask.TextWrapped = true
 		ask.MouseButton1Click:Connect(function()
 			if bar.Visible and ask.Visible and not menuOpen() then
-				remote:FireServer("ask", i, round)
+				remote:FireServer("ask", askIndices[i], round)
 			end
 		end)
 		asks[i] = ask
@@ -160,6 +164,9 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 
 	return function(st: StatePayload, lang: Lang)
 		round = st.roundNumber
+		local qOffset = ((round - 1) % 2) * 2
+		askIndices[1] = math.min(#questions, qOffset + 1)
+		askIndices[2] = math.min(#questions, qOffset + 2)
 		local exchange = st.interrogation
 		local officer = st.playerData.role == "OFFICER"
 		local inspecting = st.phase == "INSPECTION"
@@ -181,16 +188,19 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 		end
 		for i, ask in ipairs(asks) do
 			ask.Visible = canAsk
-			ask.Text = Localization.t(lang, questions[i].prompt)
+			ask.Text = Localization.t(lang, questions[askIndices[i]].prompt)
 		end
 		dialogue.Visible = exchange ~= nil
 		if not exchange then
 			return
 		end
-		local question = questions[exchange.question]
+		local question = questions[exchange.question] or questions[1]
 		local line = Localization.t(lang, question.prompt)
 		local reply = exchange.replyKey
 		local response = if reply then Localization.t(lang, reply) else string.format(Localization.t(lang, "interrogate_wait"), exchange.secondsLeft)
+		if exchange.contradiction then
+			response ..= "  " .. Localization.t(lang, "interrogate_contradiction")
+		end
 		dialogue.Text = line .. "\n" .. response
 		if popup.Visible then
 			prompt.Text = line
@@ -244,9 +254,41 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 	selectPage(1)
 
 	local skins: { TextButton } = {}
+	local stamps: { TextButton } = {}
+	local stickers: { TextButton } = {}
 	local badges: { TextLabel } = {}
+	local passButtons: { TextButton } = {}
+	local passXpLabel = Instance.new("TextLabel")
+	passXpLabel.Name = "PassXpLine"
+	passXpLabel.LayoutOrder = 100
+	passXpLabel.Size = UDim2.new(1, -10, 0, 28)
+	passXpLabel.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	passXpLabel.TextColor3 = Color3.fromRGB(250, 204, 21)
+	passXpLabel.Font = Enum.Font.GothamBold
+	passXpLabel.TextScaled = true
+	passXpLabel.Text = ""
+	passXpLabel.Parent = pages[3]
+	addTextLimit(passXpLabel, 10, 14)
+	addCorner(passXpLabel, 6)
+
+	local function makeSectionHeader(parent: ScrollingFrame, order: number): TextLabel
+		local lbl = Instance.new("TextLabel")
+		lbl.LayoutOrder = order
+		lbl.Size = UDim2.new(1, -10, 0, 24)
+		lbl.BackgroundColor3 = Color3.fromRGB(14, 102, 126)
+		lbl.TextColor3 = Color3.fromRGB(248, 250, 252)
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextScaled = true
+		lbl.Text = ""
+		lbl.Parent = parent
+		addTextLimit(lbl, 9, 13)
+		addCorner(lbl, 6)
+		return lbl
+	end
+
+	local hdrSkins = makeSectionHeader(pages[2], 0)
 	for i, spec in ipairs(GameConfig.SKINS) do
-		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 52), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 48), UDim2.new(), Color3.fromRGB(30, 41, 59))
 		button.TextWrapped = true
 		button.LayoutOrder = i
 		local sample = Instance.new("Frame")
@@ -263,25 +305,81 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 		end)
 		skins[i] = button
 	end
+	local hdrStamps = makeSectionHeader(pages[2], 20)
+	for i, spec in ipairs(GameConfig.STAMPS) do
+		local button = mkBtn(pages[2], "Stamp_" .. spec.id, "", UDim2.new(1, -10, 0, 42), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		button.TextWrapped = true
+		button.LayoutOrder = 20 + i
+		local sample = Instance.new("Frame")
+		sample.Size = UDim2.new(0, 8, 1, -12)
+		sample.Position = UDim2.fromOffset(5, 6)
+		sample.BackgroundColor3 = spec.detainColor
+		sample.Parent = button
+		addCorner(sample, 4)
+		button.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[2].Visible then
+				remote:FireServer("stamp", spec.id)
+			end
+		end)
+		stamps[i] = button
+	end
+	local hdrStickers = makeSectionHeader(pages[2], 40)
+	for i, spec in ipairs(GameConfig.STICKERS) do
+		local button = mkBtn(pages[2], "Sticker_" .. spec.id, "", UDim2.new(1, -10, 0, 42), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		button.TextWrapped = true
+		button.LayoutOrder = 40 + i
+		local sample = Instance.new("Frame")
+		sample.Size = UDim2.new(0, 8, 1, -12)
+		sample.Position = UDim2.fromOffset(5, 6)
+		sample.BackgroundColor3 = spec.color
+		sample.Parent = button
+		addCorner(sample, 4)
+		button.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[2].Visible then
+				remote:FireServer("sticker", spec.id)
+			end
+		end)
+		stickers[i] = button
+	end
+
+	local hdrBadges = makeSectionHeader(pages[3], 0)
 	for i, spec in ipairs(GameConfig.ACHIEVEMENTS) do
 		local label = Instance.new("TextLabel")
 		label.Name = "Achievement_" .. spec.id
 		label.LayoutOrder = i
-		label.Size = UDim2.new(1, -10, 0, 48)
+		label.Size = UDim2.new(1, -10, 0, 44)
 		label.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
 		label.TextWrapped = true
 		label.TextScaled = true
 		label.Font = Enum.Font.GothamBold
 		label.Parent = pages[3]
-		addTextLimit(label, 10, 14)
+		addTextLimit(label, 10, 13)
 		addCorner(label, 8)
 		badges[i] = label
+	end
+	local hdrPass = makeSectionHeader(pages[3], 99)
+	for i, spec in ipairs(GameConfig.SEASON_PASS) do
+		local tierIdx = spec.tier
+		local btn = mkBtn(pages[3], "PassTier_" .. tierIdx, "", UDim2.new(1, -10, 0, 40), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		btn.LayoutOrder = 100 + i
+		btn.TextWrapped = true
+		btn.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[3].Visible then
+				remote:FireServer("pass_claim", tierIdx)
+			end
+		end)
+		passButtons[i] = btn
 	end
 
 	return function(lang: Lang, data: GameTypes.PlayerSnapshot?)
 		for i, key in ipairs(keys) do
 			tabs[i].Text = Localization.t(lang, key)
 		end
+		hdrSkins.Text = Localization.t(lang, "style_skins")
+		hdrStamps.Text = Localization.t(lang, "style_stamps")
+		hdrStickers.Text = Localization.t(lang, "style_stickers")
+		hdrBadges.Text = Localization.t(lang, "goal_badges")
+		hdrPass.Text = Localization.t(lang, "goal_pass")
 		if not data then
 			return
 		end
@@ -294,6 +392,26 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 				else string.format(Localization.t(lang, "skin_price"), spec.price)
 			skins[i].Text = name .. "\n" .. action
 			skins[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
+		end
+		for i, spec in ipairs(GameConfig.STAMPS) do
+			local equipped = data.equippedStamp == spec.id
+			local owned = data.ownedStamps[spec.id]
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local action = if equipped then Localization.t(lang, "skin_active")
+				elseif owned then Localization.t(lang, "skin_equip")
+				else string.format(Localization.t(lang, "skin_price"), spec.price)
+			stamps[i].Text = name .. " · " .. action
+			stamps[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
+		end
+		for i, spec in ipairs(GameConfig.STICKERS) do
+			local equipped = data.equippedSticker == spec.id
+			local owned = data.ownedStickers[spec.id]
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local action = if equipped then Localization.t(lang, "skin_active")
+				elseif owned then Localization.t(lang, "skin_equip")
+				else string.format(Localization.t(lang, "skin_price"), spec.price)
+			stickers[i].Text = spec.mark .. " " .. name .. " · " .. action
+			stickers[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
 		end
 		local progress: { [string]: number } = {
 			sharp_eye = data.correctCalls, master_thief = data.smuggleWins,
@@ -308,6 +426,22 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 			badges[i].TextColor3 = if done then Color3.fromRGB(253, 224, 71) else Color3.fromRGB(241, 245, 249)
 			badges[i].Text = if done then string.format(Localization.t(lang, "achievement_done"), name)
 				else string.format(Localization.t(lang, "achievement_goal"), name, progress[spec.id] or 0, spec.goal, spec.reward)
+		end
+		passXpLabel.Text = string.format(Localization.t(lang, "pass_xp_line"), data.seasonXp)
+		for i, spec in ipairs(GameConfig.SEASON_PASS) do
+			local claimed = data.seasonClaimed[spec.tier] == true
+			local ready = not claimed and data.seasonXp >= spec.xp
+			local total = spec.rewardCoins + (if data.vipPass then spec.vipExtraCoins else 0)
+			if claimed then
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_claimed"), spec.tier)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(21, 115, 65)
+			elseif ready then
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_claim"), spec.tier, total)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(146, 64, 14)
+			else
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_label"), spec.tier, spec.xp, total)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+			end
 		end
 	end
 end
@@ -421,11 +555,11 @@ function HudController.init(remotes: ClientRemotes)
 		toast.Visible = msg ~= nil
 		if msg and gui.Parent then
 			toast.Text = msg
-			task.delay(2.3, nextToast)
+			task.delay(if #notices >= 1 then 1.5 else 2.2, nextToast)
 		end
 	end
 	local function showToast(msg: string)
-		if #notices < 8 then
+		if #notices < 4 then
 			table.insert(notices, msg)
 		end
 		if not toast.Visible then
@@ -584,16 +718,118 @@ function HudController.init(remotes: ClientRemotes)
 	local actionSize = UDim2.new(0.5, -16, 0, 50)
 	local btnApprove = mkBtn(deck, "ApproveBtn", Localization.t(lang, "btn_approve"), actionSize, UDim2.new(0, 8, 1, -58), Color3.fromRGB(21, 115, 65), true)
 	local btnDetain = mkBtn(deck, "DetainBtn", Localization.t(lang, "btn_detain"), actionSize, UDim2.new(0.5, 8, 1, -58), Color3.fromRGB(185, 28, 28), true)
+	local btnK9 = mkBtn(deck, "K9SniffBtn", Localization.t(lang, "btn_k9_sniff"), UDim2.new(1, -16, 0, 50), UDim2.new(0, 8, 1, -58), Color3.fromRGB(14, 102, 126), true)
 	local btnSendBag = mkBtn(deck, "SendBagBtn", Localization.t(lang, "btn_submit"), UDim2.new(1, -16, 0, 50), UDim2.new(0, 8, 1, -58), Color3.fromRGB(146, 64, 14), true)
 	btnApprove.Visible = false
 	btnDetain.Visible = false
+	btnK9.Visible = false
 	btnSendBag.Visible = false
+
+	-- Thanh mini-game thoát giam (timing bar chạy qua vùng xanh)
+	local jailBar = Instance.new("Frame")
+	jailBar.Name = "JailTimingBar"
+	jailBar.Size = UDim2.new(1, -16, 0, 26)
+	jailBar.Position = UDim2.new(0, 8, 0, 124)
+	jailBar.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	jailBar.Visible = false
+	jailBar.Parent = deck
+	addCorner(jailBar, 6)
+	addStroke(jailBar, Color3.fromRGB(248, 113, 113), 1)
+	local jailZone = Instance.new("Frame")
+	jailZone.Size = UDim2.new(0.28, 0, 1, -4)
+	jailZone.Position = UDim2.new(0.36, 0, 0, 2)
+	jailZone.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
+	jailZone.BorderSizePixel = 0
+	jailZone.Parent = jailBar
+	addCorner(jailZone, 4)
+	local jailCursor = Instance.new("Frame")
+	jailCursor.Size = UDim2.new(0, 8, 1, 2)
+	jailCursor.AnchorPoint = Vector2.new(0.5, 0.5)
+	jailCursor.Position = UDim2.fromScale(0.5, 0.5)
+	jailCursor.BackgroundColor3 = Color3.fromRGB(254, 240, 138)
+	jailCursor.BorderSizePixel = 0
+	jailCursor.Parent = jailBar
+	local jailHitBtn = mkBtn(deck, "JailBreakBtn", "", UDim2.new(1, -16, 0, 36), UDim2.new(0, 8, 0, 84), Color3.fromRGB(21, 115, 65))
+	jailHitBtn.Visible = false
+	local jailCursorPos = 0.5
+	local jailCursorDir = 1
+	local jailAnimConn = RunService.PreRender:Connect(function(dt: number)
+		if not jailBar.Visible then
+			return
+		end
+		jailCursorPos += dt * 1.15 * jailCursorDir
+		if jailCursorPos >= 0.96 then
+			jailCursorPos = 0.96
+			jailCursorDir = -1
+		elseif jailCursorPos <= 0.04 then
+			jailCursorPos = 0.04
+			jailCursorDir = 1
+		end
+		jailCursor.Position = UDim2.fromScale(jailCursorPos, 0.5)
+	end)
+	gui.Destroying:Connect(function()
+		jailAnimConn:Disconnect()
+	end)
+
+	-- Thanh hướng dẫn nhanh 1 lượt đầu cho người mới
+	local tutBar = Instance.new("Frame")
+	tutBar.Name = "TutorialBanner"
+	tutBar.AnchorPoint = Vector2.new(0.5, 0)
+	tutBar.Size = UDim2.new(0.95, 0, 0, 30)
+	tutBar.Position = UDim2.new(0.5, 0, 0, 118)
+	tutBar.BackgroundColor3 = Color3.fromRGB(14, 102, 126)
+	tutBar.Visible = false
+	tutBar.Parent = gui
+	addCorner(tutBar, 8)
+	local tutMax = Instance.new("UISizeConstraint")
+	tutMax.MaxSize = Vector2.new(580, 32)
+	tutMax.Parent = tutBar
+	local tutText = Instance.new("TextLabel")
+	tutText.Size = UDim2.new(1, -86, 1, -4)
+	tutText.Position = UDim2.fromOffset(8, 2)
+	tutText.BackgroundTransparency = 1
+	tutText.TextColor3 = Color3.fromRGB(248, 250, 252)
+	tutText.Font = Enum.Font.GothamBold
+	tutText.TextScaled = true
+	tutText.TextWrapped = true
+	tutText.Text = Localization.t(lang, "tutorial_step")
+	tutText.Parent = tutBar
+	addTextLimit(tutText, 8, 12)
+	local tutSkip = mkBtn(tutBar, "TutorialSkip", Localization.t(lang, "tutorial_skip"), UDim2.new(0, 72, 1, -6), UDim2.new(1, -76, 0, 3), Color3.fromRGB(21, 115, 65))
+	tutSkip.MouseButton1Click:Connect(function()
+		tutBar.Visible = false
+		remotes.onboardingAction:FireServer("tutorial_done")
+	end)
+
+	-- Nhãn cảnh báo mất đồng bộ lưu DataStore
+	local saveBanner = Instance.new("TextLabel")
+	saveBanner.Name = "SaveWarningBanner"
+	saveBanner.AnchorPoint = Vector2.new(0.5, 0)
+	saveBanner.Size = UDim2.new(0.95, 0, 0, 26)
+	saveBanner.Position = UDim2.new(0.5, 0, 0, 152)
+	saveBanner.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+	saveBanner.TextColor3 = Color3.fromRGB(254, 240, 138)
+	saveBanner.Font = Enum.Font.GothamBlack
+	saveBanner.TextScaled = true
+	saveBanner.Visible = false
+	saveBanner.Text = Localization.t(lang, "save_warning")
+	saveBanner.Parent = gui
+	addCorner(saveBanner, 6)
+	addTextLimit(saveBanner, 9, 12)
 
 	local packLocked = false
 	local jailed = false
+	local decidedRound = -1
 	local bailOffer = MonetizationConfig.DEV_PRODUCTS.bail_out
 	local showBail = bailOffer.assetId > 0 or MonetizationConfig.canUseStudioFreeTest()
-	local selectedPack: { string } = { "clothes", "chicken" }
+	local selectedPack: { string } = { "clothes", "laptop" }
+
+	jailHitBtn.MouseButton1Click:Connect(function()
+		if jailed and jailBar.Visible and not gameplayBlocked() then
+			local hitGreen = jailCursorPos >= 0.36 and jailCursorPos <= 0.64
+			remotes.specialAction:FireServer("jail_hit", if hitGreen then 1 else 0)
+		end
+	end)
 
 	btnSendBag.MouseButton1Click:Connect(function()
 		if gameplayBlocked() then
@@ -824,8 +1060,10 @@ function HudController.init(remotes: ClientRemotes)
 	stampText.ZIndex = 9
 	stampText.Parent = stamp
 
-	local function labelStamp(detained: boolean)
-		border.Color = if detained then Color3.fromRGB(255, 97, 87) else Color3.fromRGB(74, 252, 156)
+	local function labelStamp(detained: boolean, stampId: string?)
+		local style = GameConfig.findStamp(stampId or GameConfig.DEFAULT_STAMP) or GameConfig.STAMPS[1]
+		stamp.BackgroundColor3 = style.bgColor
+		border.Color = if detained then style.detainColor else style.approveColor
 		stampText.TextColor3 = border.Color
 		stampText.Text = if detained then Localization.t(lang, "stamp_detained") else Localization.t(lang, "stamp_approved")
 	end
@@ -834,6 +1072,8 @@ function HudController.init(remotes: ClientRemotes)
 	local config = GameConfig.XRAY_CONTRAST
 	local percent = config.DEFAULT
 	local autoFocus = false
+	local hdLensLevel = 0
+	local isXrayPro = false
 	local pointer: InputObject? = nil
 	local cards: { { entry: GameTypes.XrayBagEntry, chip: Frame, edge: UIStroke, text: TextLabel, shape: Frame } } = {}
 	local panel = Instance.new("Frame")
@@ -915,9 +1155,9 @@ function HudController.init(remotes: ClientRemotes)
 		local band = if percent < config.METAL_START then "ORGANIC" elseif percent < config.DANGER_START then "METAL" else "DANGER"
 		local from = if band == "ORGANIC" then 0 elseif band == "METAL" then config.METAL_START else config.DANGER_START
 		local to = if band == "ORGANIC" then config.METAL_START elseif band == "METAL" then config.DANGER_START else 100
-		-- Bóng vật thể nét nhất ở giữa dải, không bao giờ thay bằng tên thật.
 		local focus = 1 - math.abs(2 * (percent - from) / (to - from) - 1)
 		local color = tintColor(band)
+		local widen = if hdLensLevel >= 1 then 6 else 0
 		value.Text = tostring(percent) .. "%"
 		value.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
 		knob.Position = UDim2.fromScale(percent / 100, 0.5)
@@ -932,23 +1172,35 @@ function HudController.init(remotes: ClientRemotes)
 			local soft = entry.foilHint == "SOFT" and band == "ORGANIC"
 			local dense = entry.foilHint == "DENSE" and band == "METAL"
 			local hint = entry.obscuredByFoil and (soft or dense)
-			local match = entry.xrayTint == band
-			local accent = if hint then color else tintColor(entry.xrayTint)
+			local nearBand = (entry.xrayTint == "ORGANIC" and percent < config.METAL_START + widen)
+				or (entry.xrayTint == "METAL" and percent >= config.METAL_START - widen and percent < config.DANGER_START + widen)
+				or (entry.xrayTint == "DANGER" and percent >= config.DANGER_START - widen)
+			local match = entry.xrayTint == band or nearBand
+			local visibleDetail = match or autoFocus or isXrayPro
+			local accent = if hint then color elseif visibleDetail then tintColor(entry.xrayTint) elseif hdLensLevel >= config.BAND_ICON_LEVEL then tintColor(entry.xrayTint) else Color3.fromRGB(71, 85, 105)
 			card.edge.Color = accent
 			card.edge.Thickness = if match or hint then 3 else 1
-			card.edge.Transparency = if match then 0 elseif hint then 0.55 - 0.42 * focus elseif autoFocus then 0.25 else 0.55
-			card.chip.BackgroundColor3 = Color3.fromRGB(12, 23, 40):Lerp(accent, if match then 0.42 else 0.14)
-			card.shape.Visible = hint
+			card.edge.Transparency = if match then 0 elseif hint then 0.55 - 0.42 * focus elseif visibleDetail then 0.2 else 0.62
+			card.chip.BackgroundColor3 = Color3.fromRGB(12, 23, 40):Lerp(accent, if match then 0.42 elseif visibleDetail then 0.22 else 0.08)
+			card.shape.Visible = true
+			card.shape.BackgroundTransparency = 1
+			if hint then
+				XrayVisualizer.render(card.shape, entry.itemId, accent, true, entry.foilHint)
+			elseif visibleDetail then
+				XrayVisualizer.render(card.shape, entry.itemId, accent, entry.obscuredByFoil, entry.foilHint)
+			else
+				XrayVisualizer.render(card.shape, "obscured", accent, true, entry.foilHint)
+			end
 			local text = if lang == "vi" then entry.labelVi else entry.labelEn
 			if hint then
-				card.shape.BackgroundColor3 = accent
-				card.shape.BackgroundTransparency = 0.92 - 0.18 * focus
 				text = if soft then Localization.t(lang, "xray_soft") else Localization.t(lang, "xray_dense")
+			elseif not visibleDetail then
+				text = Localization.t(lang, "xray_hidden")
 			elseif match and band == "DANGER" then
 				text = Localization.t(lang, "xray_warning") .. "\n" .. text
 			end
 			card.text.Text = text
-			card.text.TextTransparency = if match or autoFocus then 0 elseif hint then 0.12 - 0.1 * focus else 0.16
+			card.text.TextTransparency = if match or autoFocus or isXrayPro then 0 elseif hint then 0.12 - 0.1 * focus else 0.25
 		end
 	end
 
@@ -1069,16 +1321,23 @@ function HudController.init(remotes: ClientRemotes)
 	end
 
 	local packButtons: { [string]: { button: TextButton, title: TextLabel, edge: UIStroke, badge: TextLabel } } = {}
+	local currentRank = 0
+	local currentDest: GameTypes.DestinationId = "STANDARD"
+	local function isItemUnlocked(item: typeof(GameConfig.ITEMS[1])): boolean
+		return DestinationConfig.isItemUnlocked(currentDest, currentRank, item)
+	end
 	local function renderPackButtons()
 		for _, item in ipairs(GameConfig.ITEMS) do
 			local cell = packButtons[item.id]
+			local unlocked = isItemUnlocked(item)
 			local index = table.find(selectedPack, item.id)
-			cell.title.Text = if lang == "vi" then item.nameVi else item.nameEn
+			local baseName = if lang == "vi" then item.nameVi else item.nameEn
+			cell.title.Text = if unlocked then baseName else baseName .. "\n" .. string.format(Localization.t(lang, "item_locked"), item.unlockRank)
 			cell.title.Size = UDim2.new(1, if index then -36 else -10, 1, -6)
 			cell.badge.Visible = index ~= nil
 			cell.badge.Text = if index then tostring(index) else ""
 			cell.edge.Enabled = index ~= nil
-			cell.button.BackgroundColor3 = if index then Color3.fromRGB(12, 74, 110) else Color3.fromRGB(30, 41, 59)
+			cell.button.BackgroundColor3 = if not unlocked then Color3.fromRGB(24, 24, 36) elseif index then Color3.fromRGB(12, 74, 110) else Color3.fromRGB(30, 41, 59)
 		end
 	end
 	for index, item in ipairs(GameConfig.ITEMS) do
@@ -1110,6 +1369,10 @@ function HudController.init(remotes: ClientRemotes)
 		packButtons[id] = { button = b, title = title, edge = edge, badge = badge }
 		b.MouseButton1Click:Connect(function()
 			if packLocked or gameplayBlocked() then
+				return
+			end
+			if not isItemUnlocked(item) then
+				showToast(string.format(Localization.t(lang, "item_locked"), item.unlockRank))
 				return
 			end
 			local picked = table.find(selectedPack, id)
@@ -1166,15 +1429,30 @@ function HudController.init(remotes: ClientRemotes)
 	local function applyState(st: StatePayload)
 		lastState = st
 		reportShop()
-		local roleText = if st.playerData.role == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
-		lblStatus.Text = string.format(Localization.t(lang, "role_timer"), roleText, st.phaseTimer)
+		if currentRank ~= st.playerData.rankIndex or currentDest ~= st.destinationId then
+			currentRank = st.playerData.rankIndex
+			currentDest = st.destinationId
+			DestinationConfig.pruneLockedItems(currentDest, currentRank, selectedPack)
+		end
+		hdLensLevel = st.playerData.upgrades.hd_xray or 0
+		isXrayPro = st.playerData.xrayProPass
+		saveBanner.Visible = st.playerData.saveWarning
+		tutBar.Visible = not st.playerData.tutorialDone and st.playerData.role == "OFFICER" and not menuOpen()
+		WorldSpectacleController.updateDisplays(st, lang)
+		local rankSpec = GameConfig.RANKS[currentRank + 1] or GameConfig.RANKS[1]
+		local rankName = if lang == "vi" then rankSpec.nameVi else rankSpec.nameEn
+		local roleText = if st.playerData.role == "OFFICER"
+			then (if st.playerData.isDutyOfficer then Localization.t(lang, "role_officer") else Localization.t(lang, "role_k9"))
+			else Localization.t(lang, "role_smuggler")
+		lblStatus.Text = string.format(Localization.t(lang, "role_timer"), roleText .. " · " .. rankName, st.phaseTimer)
 		lblCoins.Text = tostring(st.playerData.coins) .. " " .. Localization.t(lang, "coins") .. " | " .. tostring(st.playerData.reputation) .. "%"
 		refreshShop(st)
 		showEvent(st.flightEvent)
 		packList.Visible = st.playerData.role == "SMUGGLER"
 		xrayRow.Visible = not packList.Visible
 
-		local queueText = string.format(Localization.t(lang, "queue_count"), st.queueLength)
+		local destSpec = DestinationConfig.get(st.destinationId)
+		local queueText = destSpec.code .. " · " .. Localization.t(lang, destSpec.nameKey) .. "   |   " .. string.format(Localization.t(lang, "queue_count"), st.queueLength)
 		if st.nextRole then
 			local nextName = if st.nextRole == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
 			queueText ..= "   |   " .. string.format(Localization.t(lang, "role_pending"), nextName)
@@ -1190,16 +1468,27 @@ function HudController.init(remotes: ClientRemotes)
 		local ownsBag = st.activeCase.selectedIds ~= nil
 		packLocked = jailed or ownsBag or st.queuePosition > 0 or st.nextRole ~= nil
 		if st.playerData.role == "OFFICER" then
-			btnApprove.Visible = inspecting
-			btnDetain.Visible = inspecting
+			jailBar.Visible = false
+			jailHitBtn.Visible = false
+			local isDuty = st.playerData.isDutyOfficer
+			btnApprove.Visible = inspecting and isDuty
+			btnDetain.Visible = inspecting and isDuty
+			btnK9.Visible = inspecting and not isDuty
+			btnK9.Active = st.playerData.canK9Sniff
+			btnK9.AutoButtonColor = st.playerData.canK9Sniff
+			btnK9.Text = if st.playerData.canK9Sniff then Localization.t(lang, "btn_k9_sniff") else Localization.t(lang, "k9_used")
+			btnK9.BackgroundColor3 = if st.playerData.canK9Sniff then Color3.fromRGB(14, 102, 126) else Color3.fromRGB(51, 65, 85)
 			btnSendBag.Visible = false
 			local decl = if lang == "vi" then st.activeCase.declarationVi else st.activeCase.declarationEn
 			local ban = if lang == "vi" then st.verdictBannerVi else st.verdictBannerEn
-			banner.Text = if inspecting then st.activeCase.travelerName .. ': "' .. decl .. '"' else ban
+			local k9Tag = if st.k9OrganicHint == true then "  |  " .. Localization.t(lang, "k9_alert_yes")
+				elseif st.k9OrganicHint == false then "  |  " .. Localization.t(lang, "k9_alert_no")
+				else ""
+			banner.Text = if inspecting then (st.activeCase.travelerName .. ': "' .. decl .. '"' .. k9Tag) else ban
 
 			local canFocus = st.playerData.xrayProPass
-				or (st.playerData.upgrades.hd_xray or 0) >= GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL
-			local sig = "OFF|" .. lang .. "|" .. tostring(canFocus)
+				or hdLensLevel >= GameConfig.XRAY_CONTRAST.FULL_AUTOFOCUS_LEVEL
+			local sig = "OFF|" .. tostring(st.roundNumber) .. "|" .. lang .. "|" .. tostring(canFocus) .. "|" .. tostring(hdLensLevel)
 			for _, entry in ipairs(st.activeCase.xrayEntries) do
 				sig ..= "|" .. entry.itemId .. ":" .. (entry.foilHint or "")
 			end
@@ -1207,34 +1496,36 @@ function HudController.init(remotes: ClientRemotes)
 				lastUiSig = sig
 				panel.Visible = true
 				autoFocus = canFocus
-				mode.Text = if autoFocus then Localization.t(lang, "xray_auto") else Localization.t(lang, "xray_contrast")
+				mode.Text = if isXrayPro then Localization.t(lang, "xray_thermal")
+					elseif autoFocus then Localization.t(lang, "xray_auto")
+					else Localization.t(lang, "xray_contrast")
 				low.Text = Localization.t(lang, "xray_organic")
 				mid.Text = Localization.t(lang, "xray_metal")
 				high.Text = Localization.t(lang, "xray_danger")
 				clearXray()
 				for _, ent in ipairs(st.activeCase.xrayEntries) do
 					local chip = Instance.new("Frame")
-					chip.Size = UDim2.new(0.25, -8, 0, 54)
+					chip.Size = UDim2.new(0.25, -8, 0, 56)
 					chip.Parent = xrayRow
 					addCorner(chip, 8)
 					local edge = addStroke(chip, tintColor(ent.xrayTint), 1)
 					local shape = Instance.new("Frame")
-					shape.AnchorPoint = Vector2.new(0.5, 0.5)
-					shape.Position = UDim2.fromScale(0.5, 0.5)
-					shape.Size = UDim2.fromOffset(42, 30)
-					shape.Visible = false
+					shape.AnchorPoint = Vector2.new(0.5, 0)
+					shape.Position = UDim2.new(0.5, 0, 0, 3)
+					shape.Size = UDim2.new(1, -8, 0, 32)
+					shape.BackgroundTransparency = 1
+					shape.Visible = true
 					shape.Parent = chip
-					addCorner(shape, if ent.foilHint == "SOFT" then 15 else 3)
 					local txt = Instance.new("TextLabel")
-					txt.Size = UDim2.new(1, -6, 1, -6)
-					txt.Position = UDim2.new(0, 3, 0, 3)
+					txt.Size = UDim2.new(1, -6, 0, 20)
+					txt.Position = UDim2.new(0, 3, 1, -22)
 					txt.BackgroundTransparency = 1
 					txt.TextColor3 = Color3.fromRGB(255, 255, 255)
 					txt.Font = Enum.Font.GothamBold
 					txt.TextScaled = true
 					txt.TextWrapped = true
 					txt.Parent = chip
-					addTextLimit(txt, 8, 12)
+					addTextLimit(txt, 8, 11)
 					table.insert(cards, { entry = ent, chip = chip, edge = edge, text = txt, shape = shape })
 				end
 				paintContrast()
@@ -1247,6 +1538,7 @@ function HudController.init(remotes: ClientRemotes)
 			end
 			btnApprove.Visible = false
 			btnDetain.Visible = false
+			btnK9.Visible = false
 			btnSendBag.Visible = true
 			btnSendBag.Active = not packLocked
 			btnSendBag.AutoButtonColor = not packLocked
@@ -1265,6 +1557,13 @@ function HudController.init(remotes: ClientRemotes)
 			else
 				banner.Text = string.format(Localization.t(lang, "pack_hint"), #selectedPack)
 			end
+			local showMini = jailed and st.playerData.jailHits < GameConfig.JAIL_MINI_MAX_HITS
+			jailBar.Visible = showMini
+			jailHitBtn.Visible = showMini
+			packList.Visible = st.playerData.role == "SMUGGLER" and not showMini
+			if showMini then
+				jailHitBtn.Text = string.format(Localization.t(lang, "jail_break_btn"), st.playerData.jailHits, GameConfig.JAIL_MINI_MAX_HITS, GameConfig.JAIL_MINI_REDUCE_SEC)
+			end
 			if jailed then
 				banner.Text = string.format(Localization.t(lang, "jail_timer"), st.playerData.jailSeconds)
 				local credit = st.playerData.bailCredits
@@ -1282,7 +1581,7 @@ function HudController.init(remotes: ClientRemotes)
 					bail.Text = btnSendBag.Text
 				end
 			end
-			local sig = "SMUG|" .. lang
+			local sig = "SMUG|" .. tostring(st.roundNumber) .. "|" .. lang .. "|" .. tostring(currentRank) .. "|" .. currentDest
 			if sig ~= lastUiSig then
 				lastUiSig = sig
 				clearXray()
@@ -1293,12 +1592,16 @@ function HudController.init(remotes: ClientRemotes)
 
 	local function decide(decision: "approve" | "detain")
 		local current = lastState
-		if not current or current.phase ~= "INSPECTION" or current.playerData.role ~= "OFFICER" then
+		if not current or current.phase ~= "INSPECTION" or current.playerData.role ~= "OFFICER" or not current.playerData.isDutyOfficer then
+			return
+		end
+		if decidedRound == current.roundNumber then
 			return
 		end
 		if gameplayBlocked() or UserInputService:GetFocusedTextBox() then
 			return
 		end
+		decidedRound = current.roundNumber
 		remotes.officerDecision:FireServer(decision, current.roundNumber)
 	end
 	btnApprove.MouseButton1Click:Connect(function()
@@ -1306,6 +1609,13 @@ function HudController.init(remotes: ClientRemotes)
 	end)
 	btnDetain.MouseButton1Click:Connect(function()
 		decide("detain")
+	end)
+	btnK9.MouseButton1Click:Connect(function()
+		local current = lastState
+		if current and current.playerData.canK9Sniff and not gameplayBlocked() then
+			EffectsAndAudioController.playK9Bark()
+			remotes.specialAction:FireServer("k9_sniff", current.roundNumber)
+		end
 	end)
 
 	local function toggleShop()
@@ -1335,24 +1645,14 @@ function HudController.init(remotes: ClientRemotes)
 			decide("approve")
 		elseif input.KeyCode == Enum.KeyCode.E then
 			decide("detain")
-		elseif input.KeyCode == Enum.KeyCode.B then
+		elseif input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.M then
 			toggleShop()
 		end
 	end)
-	-- Tab thường dùng cho danh sách người chơi. Chỉ giữ phím khi HUD nhận thao tác.
-	local tabAction = "AirportCustomsShop"
-	ContextActionService:BindActionAtPriority(tabAction, function(_, state)
-		if typingOrMenu() or replyPopup.Visible then
-			return Enum.ContextActionResult.Pass
-		end
-		if state == Enum.UserInputState.Begin then
-			toggleShop()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Tab)
+	-- Không chiếm phím Tab để giữ nguyên PlayerList mặc định của Roblox.
 	gui.Destroying:Connect(function()
 		keyboard:Disconnect()
-		ContextActionService:UnbindAction(tabAction)
+		WorldSpectacleController.clear()
 	end)
 
 	btnHelp.MouseButton1Click:Connect(function()
@@ -1388,9 +1688,12 @@ function HudController.init(remotes: ClientRemotes)
 		btnSendBag.Text = Localization.t(lang, "btn_submit")
 		helpText.Text = Localization.t(lang, "help_body")
 		btnCloseHelp.Text = Localization.t(lang, "btn_close")
+		tutText.Text = Localization.t(lang, "tutorial_step")
+		tutSkip.Text = Localization.t(lang, "tutorial_skip")
+		saveBanner.Text = Localization.t(lang, "save_warning")
 		refreshMotion()
 		if stamp.Visible and lastState then
-			labelStamp(lastState.verdict == "detained")
+			labelStamp(lastState.verdict == "detained", lastState.playerData.equippedStamp)
 		end
 		lastUiSig = ""
 		if lastState then
@@ -1415,14 +1718,20 @@ function HudController.init(remotes: ClientRemotes)
 			EffectsAndAudioController.clearRound()
 			lastCueTimer = -1
 			if st.phase == "INSPECTION" then
+				decidedRound = -1
 				EffectsAndAudioController.playBagScan()
+				if previous and (previous.destinationId ~= st.destinationId or (st.flightEvent and not previous.flightEvent)) then
+					EffectsAndAudioController.playPaChime()
+				end
 			elseif st.phase == "VERDICT" then
 				if st.verdict == "approved" or st.verdict == "detained" then
 					local detained = st.verdict == "detained"
-					labelStamp(detained)
+					labelStamp(detained, st.playerData.equippedStamp)
 					EffectsAndAudioController.showVerdict(GameConfig.MAP_FOLDER_NAME, detained, stamp, stampScale)
 					if detained then
 						EffectsAndAudioController.playDetainSiren()
+						EffectsAndAudioController.playContrabandPop()
+						WorldSpectacleController.spawnContrabandPop(EffectsAndAudioController.isMotionReduced())
 					else
 						EffectsAndAudioController.playApproveStamp()
 					end

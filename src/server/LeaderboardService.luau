@@ -222,7 +222,7 @@ function LeaderboardService.syncPlayer(player: Player, calls: number, wins: numb
 	if not head or not head:IsA("BasePart") then
 		return
 	end
-	local signature = role .. "/" .. streak .. "/" .. tostring(vip)
+	local signature = role .. "/" .. streak .. "/" .. tostring(vip) .. "/" .. tostring(calls + wins)
 	local old = head:FindFirstChild("CustomsTitle")
 	if old then
 		if old:GetAttribute("Signature") == signature then
@@ -236,17 +236,19 @@ function LeaderboardService.syncPlayer(player: Player, calls: number, wins: numb
 	tag.Adornee = head
 	tag.MaxDistance = 65
 	tag.StudsOffsetWorldSpace = Vector3.new(0, 3.35, 0)
-	tag.Size = UDim2.fromOffset(190, 60)
+	tag.Size = UDim2.fromOffset(200, 64)
 	tag.LightInfluence = 0
 	local officer = role == "OFFICER"
-	local title = label(tag, "Role", 0, 0.34, 1, 0.32, if officer then cyan else Color3.fromRGB(253, 164, 103))
-	title.Text = bilingual(if officer then "role_officer" else "role_smuggler")
+	local rankIdx = GameConfig.rankForScore(calls + wins)
+	local rankSpec = GameConfig.RANKS[rankIdx + 1] or GameConfig.RANKS[1]
+	local title = label(tag, "Role", 0, 0.31, 1, 0.31, if officer then cyan else Color3.fromRGB(253, 164, 103))
+	title.Text = bilingual(if officer then "role_officer" else "role_smuggler") .. " · " .. rankSpec.nameEn
 	title.TextStrokeTransparency = 0.15
-	local line = label(tag, "Streak", 0, 0.69, 1, 0.28, white)
+	local line = label(tag, "Streak", 0, 0.65, 1, 0.28, white)
 	line.Text = bilingual("win_streak") .. "  " .. streak
 	line.TextStrokeTransparency = 0.15
 	if vip then
-		local badge = label(tag, "VIP", 0, 0, 1, 0.31, gold)
+		local badge = label(tag, "VIP", 0, 0, 1, 0.3, gold)
 		badge.Text = bilingual("vip_badge")
 		badge.TextStrokeTransparency = 0.1
 	end

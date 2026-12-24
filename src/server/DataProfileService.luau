@@ -14,7 +14,14 @@ export type StoredProfile = {
 	coins: number,
 	ownedSkins: { [string]: boolean },
 	equippedSkin: string,
+	ownedStamps: { [string]: boolean },
+	equippedStamp: string,
+	ownedStickers: { [string]: boolean },
+	equippedSticker: string,
 	achievements: { [string]: boolean },
+	seasonXp: number,
+	seasonClaimed: { [number]: boolean },
+	tutorialDone: boolean,
 	recentReceipts: { string },
 	onboardingSeen: { [string]: boolean },
 	onboardingSent: number,
@@ -49,7 +56,14 @@ local function defaultProfile(): StoredProfile
 		coins = GameConfig.STARTING_COINS,
 		ownedSkins = { [GameConfig.DEFAULT_SKIN] = true },
 		equippedSkin = GameConfig.DEFAULT_SKIN,
+		ownedStamps = { [GameConfig.DEFAULT_STAMP] = true },
+		equippedStamp = GameConfig.DEFAULT_STAMP,
+		ownedStickers = { [GameConfig.DEFAULT_STICKER] = true },
+		equippedSticker = GameConfig.DEFAULT_STICKER,
 		achievements = {},
+		seasonXp = 0,
+		seasonClaimed = {},
+		tutorialDone = false,
 		recentReceipts = {},
 		onboardingSeen = {},
 		onboardingSent = 0,
@@ -154,7 +168,10 @@ local function snapshot(p: StoredProfile): StoredProfile
 	snap.recentReceipts = table.clone(p.recentReceipts)
 	snap.onboardingSeen = table.clone(p.onboardingSeen)
 	snap.ownedSkins = table.clone(p.ownedSkins)
+	snap.ownedStamps = table.clone(p.ownedStamps)
+	snap.ownedStickers = table.clone(p.ownedStickers)
 	snap.achievements = table.clone(p.achievements)
+	snap.seasonClaimed = table.clone(p.seasonClaimed)
 	snap.upgrades = table.clone(p.upgrades)
 	snap.redeemedCodes = table.clone(p.redeemedCodes)
 	return snap
@@ -205,6 +222,42 @@ function DataProfileService.loadPlayer(player: Player): StoredProfile
 			local equipped = tbl.equippedSkin
 			if type(equipped) == "string" and p.ownedSkins[equipped] then
 				p.equippedSkin = equipped
+			end
+			if type(tbl.ownedStamps) == "table" then
+				local owned = tbl.ownedStamps :: { [string]: unknown }
+				for _, stamp in ipairs(GameConfig.STAMPS) do
+					if owned[stamp.id] == true then
+						p.ownedStamps[stamp.id] = true
+					end
+				end
+			end
+			local eqStamp = tbl.equippedStamp
+			if type(eqStamp) == "string" and p.ownedStamps[eqStamp] then
+				p.equippedStamp = eqStamp
+			end
+			if type(tbl.ownedStickers) == "table" then
+				local owned = tbl.ownedStickers :: { [string]: unknown }
+				for _, sticker in ipairs(GameConfig.STICKERS) do
+					if owned[sticker.id] == true then
+						p.ownedStickers[sticker.id] = true
+					end
+				end
+			end
+			local eqSticker = tbl.equippedSticker
+			if type(eqSticker) == "string" and p.ownedStickers[eqSticker] then
+				p.equippedSticker = eqSticker
+			end
+			p.seasonXp = readCounter(tbl.seasonXp, 0)
+			if type(tbl.seasonClaimed) == "table" then
+				for k, v in pairs(tbl.seasonClaimed :: { [unknown]: unknown }) do
+					local idx = if type(k) == "number" then k else tonumber(k)
+					if idx and idx >= 1 and idx <= #GameConfig.SEASON_PASS and idx % 1 == 0 and v == true then
+						p.seasonClaimed[idx] = true
+					end
+				end
+			end
+			if type(tbl.tutorialDone) == "boolean" then
+				p.tutorialDone = tbl.tutorialDone :: boolean
 			end
 			if type(tbl.achievements) == "table" then
 				local earned = tbl.achievements :: { [string]: unknown }
@@ -298,6 +351,92 @@ end
 function DataProfileService.canProcessPurchase(player: Player): boolean
 	local id = player.UserId
 	return not closing and not departing[id] and DataProfileService.isLoaded(player) and writable[id] == true
+end
+
+function DataProfileService.hasSaveWarning(player: Player): boolean
+	local id = player.UserId
+	return store ~= nil and DataProfileService.isLoaded(player) and writable[id] == false
+end
+
+function DataProfileService.markTutorialDone(player: Player)
+	local p = profiles[player.UserId]
+	if p and not p.tutorialDone then
+		p.tutorialDone = true
+		dirty[player.UserId] = true
+	end
+end
+
+function DataProfileService.addSeasonXp(player: Player, amount: number, isVip: boolean)
+	local p = DataProfileService.get(player)
+	local gain = math.max(0, math.floor(amount * (if isVip then 1.25 else 1)))
+	if gain > 0 then
+		p.seasonXp += gain
+		dirty[player.UserId] = true
+	end
+end
+
+function DataProfileService.equipStamp(player: Player, id: string, lang: Localization.Lang): string
+	local stamp = GameConfig.findStamp(id)
+	if not stamp then
+		return Localization.t(lang, "stamp_invalid")
+	end
+	local p = DataProfileService.get(player)
+	if not p.ownedStamps[id] then
+		if p.coins < stamp.price then
+			return Localization.t(lang, "insufficient_coins")
+		end
+		DataProfileService.addCoins(player, -stamp.price, false)
+		p.ownedStamps[id] = true
+	end
+	p.equippedStamp = id
+	dirty[player.UserId] = true
+	return string.format(Localization.t(lang, "stamp_applied"), if lang == "vi" then stamp.nameVi else stamp.nameEn)
+end
+
+function DataProfileService.equipSticker(player: Player, id: string, lang: Localization.Lang): string
+	local sticker = GameConfig.findSticker(id)
+	if not sticker then
+		return Localization.t(lang, "sticker_invalid")
+	end
+	local p = DataProfileService.get(player)
+	if not p.ownedStickers[id] then
+		if p.coins < sticker.price then
+			return Localization.t(lang, "insufficient_coins")
+		end
+		DataProfileService.addCoins(player, -sticker.price, false)
+		p.ownedStickers[id] = true
+	end
+	p.equippedSticker = id
+	dirty[player.UserId] = true
+	return string.format(Localization.t(lang, "sticker_applied"), if lang == "vi" then sticker.nameVi else sticker.nameEn)
+end
+
+function DataProfileService.claimSeasonTier(player: Player, tierIndex: number, isVip: boolean): (boolean, number)
+	local spec: GameConfig.SeasonTier? = nil
+	for _, entry in ipairs(GameConfig.SEASON_PASS) do
+		if entry.tier == tierIndex then
+			spec = entry
+			break
+		end
+	end
+	if not spec then
+		return false, 0
+	end
+	local p = DataProfileService.get(player)
+	if p.seasonClaimed[tierIndex] or p.seasonXp < spec.xp then
+		return false, 0
+	end
+	p.seasonClaimed[tierIndex] = true
+	local total = spec.rewardCoins + (if isVip then spec.vipExtraCoins else 0)
+	DataProfileService.addCoins(player, total, false)
+	if spec.bonusSticker then
+		p.ownedStickers[spec.bonusSticker] = true
+	end
+	if spec.bonusStamp then
+		p.ownedStamps[spec.bonusStamp] = true
+	end
+	dirty[player.UserId] = true
+	return true, total
 end
 
 function DataProfileService.saveOnboardingProgress(player: Player, sent: number)

@@ -14,6 +14,13 @@
           ],
           "children": [
             {
+              "name": "DestinationConfig",
+              "className": "ModuleScript",
+              "filePaths": [
+                "src/shared/DestinationConfig.luau"
+              ]
+            },
+            {
               "name": "GameConfig",
               "className": "ModuleScript",
               "filePaths": [
@@ -159,6 +166,20 @@
                   "className": "ModuleScript",
                   "filePaths": [
                     "src/client/HudController.luau"
+                  ]
+                },
+                {
+                  "name": "WorldSpectacleController",
+                  "className": "ModuleScript",
+                  "filePaths": [
+                    "src/client/WorldSpectacleController.luau"
+                  ]
+                },
+                {
+                  "name": "XrayVisualizer",
+                  "className": "ModuleScript",
+                  "filePaths": [
+                    "src/client/XrayVisualizer.luau"
                   ]
                 }
               ]

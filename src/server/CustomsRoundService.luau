@@ -1,21 +1,22 @@
 --!strict
 -- src/server/CustomsRoundService.luau
--- Lõi gameplay: Xếp đồ va-li -> Soi X-Ray băng chuyền -> Duyệt / Bắt giữ -> ApplyImpulse lên máng giam giữ
+-- Lõi gameplay: Destination Rulesets -> Lead Foil Decoy Bluffing -> Xoay ca Duty Officer + K9 Support -> Hỏi cung mâu thuẫn -> Phạt Xu & Mini-game phòng giam
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local GameTypes = require(Shared:WaitForChild("GameTypes"))
 local Localization = require(Shared:WaitForChild("Localization"))
+local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
 
 local DataProfileService = require(script.Parent:WaitForChild("DataProfileService"))
 local AchievementService = require(script.Parent:WaitForChild("AchievementService"))
 local OnboardingService = require(script.Parent:WaitForChild("OnboardingService"))
 local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
 local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
-
 local QueueVisuals = require(script.Parent:WaitForChild("QueueVisuals"))
 
 type RoleKind = GameTypes.RoleKind
@@ -23,10 +24,12 @@ type RoundPhase = GameTypes.RoundPhase
 type XrayBagEntry = GameTypes.XrayBagEntry
 type ActiveCase = GameTypes.ActiveCase
 type StatePayload = GameTypes.StatePayload
+type DestinationId = GameTypes.DestinationId
 
 -- Dữ liệu gốc chỉ dùng trên server. Mỗi client nhận một ActiveCase riêng.
 type ServerCase = {
 	skinId: string?,
+	stickerId: string?,
 	travelerId: number,
 	travelerName: string,
 	declarationEn: string,
@@ -47,9 +50,17 @@ local remotesRef: RemotesBundle? = nil
 local phase: RoundPhase = "INSPECTION"
 local phaseTimer: number = GameConfig.INSPECT_SEC
 local roundNumber = 1
+local activeDestination: DestinationId = "STANDARD"
+local dutyOfficerId: number? = nil
+local dutyOfficerCursor = 0
+local k9UsedThisRound: { [number]: boolean } = {}
+local k9OrganicHint: boolean? = nil
+local k9AssistUsers: { number } = {}
+local detainedUserIdThisRound: number? = nil
+local pairWrongApprovals: { [string]: number } = {}
 
 local playerRole: { [number]: RoleKind } = {}
-type Detention = { seconds: number, loss: number, root: BasePart? }
+type Detention = { seconds: number, loss: number, root: BasePart?, hits: number, lastHitAt: number }
 local detained: { [number]: Detention } = {}
 local vipActive: { [number]: boolean } = {}
 local playerRep: { [number]: number } = {}
@@ -68,19 +79,26 @@ local currentCase: ServerCase = {
 	isBot = true,
 }
 
-
 local verdictBannerEn = "Inspect the suitcase on the X-Ray belt!"
 local verdictBannerVi = "Kiểm tra va-li trên băng chuyền X-Ray!"
 local syncAccum = 0.0
 local verdict: GameTypes.Verdict? = nil
 local personalResults: { [number]: { en: string, vi: string } } = {}
 
-local function setResult(player: Player, key: string, amount: number)
-	personalResults[player.UserId] = {
-		en = string.format(Localization.t("en", key), amount),
-		vi = string.format(Localization.t("vi", key), amount),
-	}
+local function setResult(player: Player, key: string, amount: number, extra: number?)
+	if extra ~= nil then
+		personalResults[player.UserId] = {
+			en = string.format(Localization.t("en", key), amount, extra),
+			vi = string.format(Localization.t("vi", key), amount, extra),
+		}
+	else
+		personalResults[player.UserId] = {
+			en = string.format(Localization.t("en", key), amount),
+			vi = string.format(Localization.t("vi", key), amount),
+		}
+	end
 end
+
 local tickAt = -1
 local cluckAt = -1
 local rng = Random.new()
@@ -90,11 +108,22 @@ local nextEventRound = rng:NextInteger(GameConfig.FLIGHT_EVENT_MIN_GAP, GameConf
 local interview = GameConfig.INTERROGATION
 local questionIndex: number? = nil
 local replyKey: string? = nil
+local contradictionDetected = false
 local mood: GameTypes.TravelerMood = "CALM"
 local replyDeadline = 0
 
 local function isBanned(spec: typeof(GameConfig.ITEMS[1])): boolean
-	return spec.contraband or (flightEvent == "STRICT_ORGANIC_BAN" and spec.xrayTint == "ORGANIC")
+	if spec.contraband then
+		return true
+	end
+	if flightEvent == "STRICT_ORGANIC_BAN" and spec.xrayTint == "ORGANIC" then
+		return true
+	end
+	local dest = DestinationConfig.get(activeDestination)
+	if dest.banOrganicExceptClothes and spec.xrayTint == "ORGANIC" and spec.id ~= "clothes" then
+		return true
+	end
+	return false
 end
 
 local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
@@ -106,19 +135,88 @@ local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
 	return nil
 end
 
-local function hasContraband(itemIds: { string }): (boolean, number, number)
+local function hasContraband(itemIds: { string }): (boolean, number, number, number)
+	local dest = DestinationConfig.get(activeDestination)
 	local bannedCount = 0
 	local value = 0
+	local penaltySum = 0
 	for _, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
-			value += spec.reward
+			local reward = spec.reward
+			if activeDestination == "TOY_FAIR" and (id == "toy_clock" or id == "plush_chicken") then
+				reward = math.floor(reward * dest.toyCleanMult)
+			end
+			value += reward
 			if isBanned(spec) then
 				bannedCount += 1
+				penaltySum += spec.penalty
 			end
 		end
 	end
-	return bannedCount > 0, value, bannedCount
+	return bannedCount > 0, value, bannedCount, math.floor(penaltySum * dest.penaltyMult)
+end
+
+local function getSmugglerFoilLevel(): number
+	if currentCase.isBot then
+		return 0
+	end
+	local trav = Players:GetPlayerByUserId(currentCase.travelerId)
+	if trav and playerRole[trav.UserId] then
+		return DataProfileService.get(trav).upgrades.foil_pro or 0
+	end
+	return 0
+end
+
+local function canOfficerPierceFoil(xrayPass: boolean, hdLevel: number): boolean
+	if xrayPass then
+		return true
+	end
+	if hdLevel < GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL then
+		return false
+	end
+	local foilLvl = getSmugglerFoilLevel()
+	return hdLevel > foilLvl
+end
+
+-- Chọn tối đa MAX_FOIL_OBSCURED món bị che khi có lead_foil (bao gồm cả đồ sạch làm mồi nhử!).
+local function pickObscuredSlots(itemIds: { string }): { [number]: boolean }
+	local obscured: { [number]: boolean } = {}
+	local foilPresent = table.find(itemIds, "lead_foil") ~= nil
+	if not foilPresent then
+		return obscured
+	end
+	local bannedSlots: { number } = {}
+	local legalSlots: { number } = {}
+	for i, id in ipairs(itemIds) do
+		if id ~= "lead_foil" then
+			local spec = findItemSpec(id)
+			if spec then
+				if isBanned(spec) then
+					table.insert(bannedSlots, i)
+				else
+					table.insert(legalSlots, i)
+				end
+			end
+		end
+	end
+	local count = 0
+	for _, slot in ipairs(bannedSlots) do
+		if count >= GameConfig.MAX_FOIL_OBSCURED then
+			break
+		end
+		obscured[slot] = true
+		count += 1
+	end
+	-- Decoy Bluffing: nếu còn slot, che thêm cả món hợp pháp để Hải Quan không thể chắc chắn 100%.
+	for _, slot in ipairs(legalSlots) do
+		if count >= GameConfig.MAX_FOIL_OBSCURED then
+			break
+		end
+		obscured[slot] = true
+		count += 1
+	end
+	return obscured
 end
 
 -- Mỗi lượt có tối đa ba bản X-Ray. Tách người xem, Hải Quan và Hải Quan xuyên chì.
@@ -129,18 +227,12 @@ local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, off
 	if cached then
 		return cached
 	end
-	local foilPresent = false
-	for _, id in ipairs(itemIds) do
-		if id == "lead_foil" then
-			foilPresent = true
-			break
-		end
-	end
+	local obscuredSlots = pickObscuredSlots(itemIds)
 	local entries: { XrayBagEntry } = {}
-	for _, id in ipairs(itemIds) do
+	for idx, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
-			local obscure = foilPresent and isBanned(spec) and not (officer and canPierceFoil)
+			local obscure = obscuredSlots[idx] == true and not (officer and canPierceFoil)
 			-- Kim loại và vật nguy hiểm dùng chung dấu hiệu để tránh nhận ra vàng qua màu.
 			local hint: ("SOFT" | "DENSE")? = nil
 			if obscure and officer then
@@ -202,6 +294,9 @@ local function generateBotCase(): ServerCase
 		if rng:NextNumber() < 0.45 then
 			table.insert(chosen, "lead_foil")
 		end
+	elseif #legal > 0 and rng:NextNumber() < 0.25 then
+		-- Thỉnh thoảng Bot cũng dùng chì bọc đồ sạch làm mồi nhử!
+		table.insert(chosen, "lead_foil")
 	end
 	while #chosen < 3 and #legal > 0 do
 		local index = rng:NextInteger(1, #legal)
@@ -242,13 +337,19 @@ end
 
 local function updateBags()
 	local skins: { [number]: string } = {}
+	local stickers: { [number]: string } = {}
 	if currentCase.skinId then
 		skins[1] = currentCase.skinId
 	end
+	if currentCase.stickerId then
+		stickers[1] = currentCase.stickerId
+	end
 	for i = 1, math.min(3, #bagQueue) do
 		skins[i + 1] = bagQueue[i].skinId or GameConfig.DEFAULT_SKIN
+		stickers[i + 1] = bagQueue[i].stickerId or GameConfig.DEFAULT_STICKER
 	end
-	QueueVisuals.updateQueue(skins)
+	QueueVisuals.updateQueue(skins, stickers)
+	QueueVisuals.setTravelerLook(currentCase.travelerId)
 end
 
 local function applyVip(player: Player): boolean
@@ -281,9 +382,14 @@ local function release(player: Player, bail: boolean)
 	end
 	local root = rootPart(player)
 	local spawnPad = mapRef and mapRef:FindFirstChild("TerminalSpawn")
-	if root and spawnPad and spawnPad:IsA("BasePart") then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.CFrame = spawnPad.CFrame * CFrame.new(0, 3.5, 0)
+	if root then
+		pcall(function()
+			root:SetNetworkOwner(player)
+		end)
+		if spawnPad and spawnPad:IsA("BasePart") then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = spawnPad.CFrame * CFrame.new(0, 3.5, 0)
+		end
 	end
 	if bail then
 		playerRep[id] += sentence.loss
@@ -302,9 +408,10 @@ local function stepDetention(dt: number)
 		sentence.seconds -= dt
 		if player and sentence.seconds <= 0 then
 			release(player, false)
-		elseif player and sentence.seconds <= GameConfig.DETENTION_SEC - 0.25 then
+		elseif player and sentence.seconds <= GameConfig.DETENTION_SEC - GameConfig.JAIL_FLIGHT_SEC then
 			local root = rootPart(player)
 			if root and root ~= sentence.root then
+				root.AssemblyLinearVelocity = Vector3.zero
 				root.CFrame = CFrame.new(GameConfig.JAIL_POS)
 				root.Anchored = true
 				sentence.root = root
@@ -314,13 +421,37 @@ local function stepDetention(dt: number)
 end
 
 local function replySecondsLeft(): number
-	-- Tránh làm tròn lên thêm một giây do sai số cộng dồn qua nhiều frame.
 	return math.max(0, math.ceil(phaseTimer - replyDeadline - 1e-6))
+end
+
+local function checkBagContradiction(qIndex: number, choice: number): boolean
+	if choice ~= 1 then
+		return false
+	end
+	local question = interview.QUESTIONS[qIndex]
+	if not question or not question.contradictOnSafe then
+		return false
+	end
+	local kind = question.contradictOnSafe
+	for _, id in ipairs(currentCase.selectedIds) do
+		local spec = findItemSpec(id)
+		if spec then
+			if kind == "METAL" and spec.xrayTint == "METAL" then
+				return true
+			elseif kind == "ORGANIC" and spec.xrayTint == "ORGANIC" and spec.id ~= "clothes" then
+				return true
+			elseif kind == "NOISY" and (id == "tick_clock" or id == "toy_clock" or id == "chicken" or id == "plush_chicken" or id == "karaoke_speaker") then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function defaultReply()
 	if questionIndex and not replyKey then
 		replyKey = interview.QUESTIONS[questionIndex].replies[interview.DEFAULT_REPLY]
+		contradictionDetected = checkBagContradiction(questionIndex, interview.DEFAULT_REPLY)
 		mood = "SWEATING"
 	end
 end
@@ -331,12 +462,13 @@ local function botReply(index: number)
 	local chance = interview.BOT_CLUE_CHANCE + (if guilty then interview.CONTRABAND_BONUS else 0)
 	if rng:NextNumber() >= chance then
 		replyKey = question.replies[1]
-		mood = "CALM"
+		contradictionDetected = checkBagContradiction(index, 1)
+		mood = if contradictionDetected then "NERVOUS" else "CALM"
 	elseif rng:NextNumber() < 0.6 then
 		replyKey = question.stammer
+		contradictionDetected = guilty
 		mood = "NERVOUS"
 	else
-		-- Mâu thuẫn với hình soi nhưng không nêu tên hay ID món bị che.
 		local hasMetal = false
 		for _, id in ipairs(currentCase.selectedIds) do
 			local spec = findItemSpec(id)
@@ -346,7 +478,52 @@ local function botReply(index: number)
 			end
 		end
 		replyKey = if hasMetal then "interrogate_no_metal" else "interrogate_all_metal"
+		contradictionDetected = true
 		mood = "SWEATING"
+	end
+end
+
+local function officerList(): { Player }
+	local result: { Player } = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if playerRole[plr.UserId] == "OFFICER" then
+			table.insert(result, plr)
+		end
+	end
+	table.sort(result, function(a: Player, b: Player)
+		return a.UserId < b.UserId
+	end)
+	return result
+end
+
+local function hasOfficer(): boolean
+	return #officerList() > 0
+end
+
+local function pickDutyOfficer()
+	local officers = officerList()
+	if #officers == 0 then
+		dutyOfficerId = nil
+		return
+	end
+	dutyOfficerCursor = (dutyOfficerCursor % #officers) + 1
+	local chosen = officers[dutyOfficerCursor]
+	dutyOfficerId = chosen.UserId
+	-- Chỉ đưa Duty Officer về sau quầy nếu họ đang đứng gần điểm hồi sinh.
+	local root = rootPart(chosen)
+	if root then
+		local dist = (root.Position - Vector3.new(0, 3, 22)).Magnitude
+		if dist < 10 then
+			root.CFrame = CFrame.new(GameConfig.OFFICER_POS)
+		end
+	end
+end
+
+local function updateWorldBubble()
+	if questionIndex and replyKey then
+		QueueVisuals.setTravelerBubble(Localization.t("vi", replyKey), mood)
+	else
+		QueueVisuals.setTravelerBubble(currentCase.declarationVi, mood)
 	end
 end
 
@@ -356,12 +533,15 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 	end
 	local prof = DataProfileService.get(player)
 	local xrayPass = MonetizationService.hasGamepass(player, "xray_pro")
-	local pierce = xrayPass or (prof.upgrades.hd_xray or 0) >= GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL
+	local pierce = canOfficerPierceFoil(xrayPass, prof.upgrades.hd_xray or 0)
 	local role = playerRole[player.UserId] or "OFFICER"
 	local vip = applyVip(player)
 	local sentence = detained[player.UserId]
+	local careerScore = prof.correctCalls + prof.smuggleWins
+	local rankIndex = GameConfig.rankForScore(careerScore)
 	LeaderboardService.syncPlayer(player, prof.correctCalls, prof.smuggleWins, role, winStreak[player.UserId] or 0, vip)
 	local ownsBag = not currentCase.isBot and player.UserId == currentCase.travelerId and role == "SMUGGLER"
+	local isDuty = role == "OFFICER" and (dutyOfficerId == nil or dutyOfficerId == player.UserId)
 	local sanitizedCase: ActiveCase = {
 		travelerId = currentCase.travelerId,
 		travelerName = currentCase.travelerName,
@@ -370,6 +550,11 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 		xrayEntries = buildXrayEntries(currentCase.selectedIds, pierce, role == "OFFICER"),
 		selectedIds = if ownsBag then currentCase.selectedIds else nil,
 		isBot = currentCase.isBot,
+		dutyOfficerId = dutyOfficerId,
+		destinationId = activeDestination,
+		k9OrganicAlert = if role == "OFFICER" then k9OrganicHint else nil,
+		detainedUserId = detainedUserIdThisRound,
+		stickerId = currentCase.stickerId,
 	}
 	local exchange: GameTypes.Interrogation? = nil
 	if questionIndex and (role == "OFFICER" or ownsBag) then
@@ -378,6 +563,7 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 			replyKey = replyKey,
 			mood = mood,
 			secondsLeft = if replyKey then 0 else replySecondsLeft(),
+			contradiction = if role == "OFFICER" and xrayPass and replyKey then contradictionDetected else nil,
 		}
 	end
 	local result = personalResults[player.UserId]
@@ -390,6 +576,9 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 		phaseTimer = math.max(0, math.ceil(phaseTimer)),
 		roundNumber = roundNumber,
 		flightEvent = flightEvent,
+		destinationId = activeDestination,
+		k9OrganicHint = if role == "OFFICER" then k9OrganicHint else nil,
+		detainedUserId = detainedUserIdThisRound,
 		queueLength = #bagQueue,
 		queuePosition = queuePosition(player.UserId),
 		nextRole = pendingRole[player.UserId],
@@ -398,9 +587,22 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 			coins = prof.coins,
 			ownedSkins = prof.ownedSkins,
 			equippedSkin = prof.equippedSkin,
+			ownedStamps = prof.ownedStamps,
+			equippedStamp = prof.equippedStamp,
+			ownedStickers = prof.ownedStickers,
+			equippedSticker = prof.equippedSticker,
 			achievements = prof.achievements,
+			seasonXp = prof.seasonXp,
+			seasonClaimed = prof.seasonClaimed,
+			careerScore = careerScore,
+			rankIndex = rankIndex,
+			tutorialDone = prof.tutorialDone,
+			saveWarning = DataProfileService.hasSaveWarning(player),
+			isDutyOfficer = isDuty,
+			canK9Sniff = role == "OFFICER" and not isDuty and phase == "INSPECTION" and not k9UsedThisRound[player.UserId],
 			winStreak = winStreak[player.UserId] or 0,
 			jailSeconds = if sentence then math.ceil(sentence.seconds) else 0,
+			jailHits = if sentence then sentence.hits else 0,
 			bailCredits = prof.bailCredits,
 			role = role,
 			correctCalls = prof.correctCalls,
@@ -474,16 +676,37 @@ end
 
 local function awardBounty(player: Player, base: number): number
 	local multiplier = if flightEvent == "DOUBLE_BOUNTY" then 2 else 1
+	local repMult = GameConfig.reputationMultiplier(playerRep[player.UserId] or GameConfig.STARTING_REPUTATION)
+	local destMult = DestinationConfig.get(activeDestination).rewardMult
 	local pass = MonetizationService.hasGamepass(player, "double_coins")
-	return DataProfileService.addCoins(player, math.floor(base) * multiplier, pass)
+	return DataProfileService.addCoins(player, math.floor(base * repMult * destMult) * multiplier, pass)
+end
+
+local function computeOfficerCatchBonus(): number
+	local dest = DestinationConfig.get(activeDestination)
+	local bonus = 1.0
+	for _, id in ipairs(currentCase.selectedIds) do
+		local spec = findItemSpec(id)
+		if spec and isBanned(spec) then
+			if activeDestination == "TOKYO" and spec.xrayTint == "METAL" then
+				bonus = math.max(bonus, dest.electronicsBonusMult)
+			elseif activeDestination == "TROPICAL" and spec.xrayTint == "ORGANIC" then
+				bonus = math.max(bonus, dest.organicCatchBonusMult)
+			elseif activeDestination == "TOY_FAIR" and (id == "tick_clock" or id == "chicken") then
+				bonus = math.max(bonus, dest.toyRealCatchMult)
+			end
+		end
+	end
+	return bonus
 end
 
 local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	defaultReply()
-	local guilty, bagVal = hasContraband(currentCase.selectedIds)
-	-- Khóa lượt trước khi cấp thưởng để chỉ nhận một quyết định.
+	local scanTimeLeft = phaseTimer
+	local guilty, bagVal, _, penaltyFine = hasContraband(currentCase.selectedIds)
 	phase = "VERDICT"
 	phaseTimer = GameConfig.VERDICT_SEC
+	detainedUserIdThisRound = nil
 	QueueVisuals.verdict(decision)
 	local officerCorrect = (decision == "detain" and guilty) or (decision == "approve" and not guilty)
 	verdict = if not officerCorrect then "wrong" elseif decision == "detain" then "detained" else "approved"
@@ -498,20 +721,51 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 		setSirenColor(Color3.fromRGB(34, 197, 94), 0.25)
 	end
 
+	local winTradeBlocked = false
+	if officer and not currentCase.isBot then
+		local pairKey = tostring(officer.UserId) .. ":" .. tostring(currentCase.travelerId)
+		if decision == "approve" and guilty then
+			local count = (pairWrongApprovals[pairKey] or 0) + 1
+			pairWrongApprovals[pairKey] = count
+			if count >= GameConfig.WIN_TRADE_LIMIT then
+				winTradeBlocked = true
+			end
+		elseif officerCorrect then
+			pairWrongApprovals[pairKey] = nil
+		end
+	end
+
 	if officer then
 		winStreak[officer.UserId] = if officerCorrect then (winStreak[officer.UserId] or 0) + 1 else 0
-		local stampLvl = DataProfileService.get(officer).upgrades.fast_stamp or 0
+		local prof = DataProfileService.get(officer)
+		local stampLvl = prof.upgrades.fast_stamp or 0
+		local hdLvl = prof.upgrades.hd_xray or 0
 		local stampMult = 1.0 + stampLvl * 0.12
 		if officerCorrect then
-			local baseRew = if guilty then GameConfig.CORRECT_DETAIN_REWARD else GameConfig.CORRECT_APPROVE_REWARD
-			local rew = awardBounty(officer, baseRew * stampMult)
+			local baseRew = if guilty then GameConfig.CORRECT_DETAIN_REWARD * computeOfficerCatchBonus() else GameConfig.CORRECT_APPROVE_REWARD
+			local fastBonus = if hdLvl >= 3 and scanTimeLeft >= GameConfig.XRAY_CONTRAST.FAST_STAMP_SEC then (1 + GameConfig.XRAY_CONTRAST.FAST_STAMP_BONUS) else 1
+			local rew = awardBounty(officer, baseRew * stampMult * fastBonus)
 			DataProfileService.recordOutcome(officer, true)
+			DataProfileService.addSeasonXp(officer, 25, vipActive[officer.UserId] == true)
 			recoverRep(officer)
 			setResult(officer, if guilty then "verdict_bust" else "verdict_clear", rew)
+			-- Thưởng cho đồng đội K9 đã hỗ trợ trong lượt này.
+			for _, k9Id in ipairs(k9AssistUsers) do
+				local k9Plr = Players:GetPlayerByUserId(k9Id)
+				if k9Plr and k9Plr ~= officer then
+					local k9Gain = awardBounty(k9Plr, GameConfig.K9_ASSIST_REWARD)
+					DataProfileService.addSeasonXp(k9Plr, 15, vipActive[k9Id] == true)
+					local channels = remotesRef
+					if channels then
+						channels.toastNotify:FireClient(k9Plr, string.format(Localization.t(CustomsRoundService.getLanguage(k9Plr), "k9_assist_paid"), k9Gain))
+					end
+				end
+			end
 		else
 			local rep = playerRep[officer.UserId] or GameConfig.STARTING_REPUTATION
 			local loss = math.min(rep, GameConfig.WRONG_DETAIN_PENALTY)
 			playerRep[officer.UserId] = rep - loss
+			DataProfileService.addSeasonXp(officer, 8, vipActive[officer.UserId] == true)
 			setResult(officer, if guilty then "verdict_miss" else "verdict_mistake", -loss)
 		end
 		checkAchievements(officer, officerCorrect and guilty, table.find(currentCase.selectedIds, "lead_foil") ~= nil)
@@ -520,31 +774,56 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	if not currentCase.isBot then
 		local trav = Players:GetPlayerByUserId(currentCase.travelerId)
 		if trav and playerRole[trav.UserId] == "SMUGGLER" then
-			winStreak[trav.UserId] = if decision == "approve" then (winStreak[trav.UserId] or 0) + 1 else 0
-			local lugLvl = DataProfileService.get(trav).upgrades.gold_luggage or 0
+			winStreak[trav.UserId] = if decision == "approve" and not winTradeBlocked then (winStreak[trav.UserId] or 0) + 1 else 0
+			local travProf = DataProfileService.get(trav)
+			local lugLvl = travProf.upgrades.gold_luggage or 0
 			local lugMult = 1.0 + lugLvl * 0.15
 			if decision == "approve" then
-				local gain = awardBounty(trav, (bagVal + (if guilty then GameConfig.SMUGGLE_CLEAN_BONUS else 40)) * lugMult)
-				DataProfileService.recordOutcome(trav, false)
-				recoverRep(trav)
-				local root = rootPart(trav)
-				if root then
-					root.CFrame = CFrame.new(GameConfig.BOARDING_POS)
+				if winTradeBlocked then
+					setResult(trav, "verdict_wintrade", 0)
+					if remotesRef then
+						remotesRef.toastNotify:FireClient(trav, Localization.t(CustomsRoundService.getLanguage(trav), "verdict_wintrade"))
+					end
+				else
+					local gain = awardBounty(trav, (bagVal + (if guilty then GameConfig.SMUGGLE_CLEAN_BONUS else 40)) * lugMult)
+					DataProfileService.recordOutcome(trav, false)
+					DataProfileService.addSeasonXp(trav, 25, vipActive[trav.UserId] == true)
+					recoverRep(trav)
+					local root = rootPart(trav)
+					if root then
+						root.CFrame = CFrame.new(GameConfig.BOARDING_POS)
+					end
+					setResult(trav, "verdict_boarding", gain)
+					notifyAll("traveler_passed", trav.DisplayName, gain)
 				end
-				setResult(trav, "verdict_boarding", gain)
-				notifyAll("traveler_passed", trav.DisplayName, gain)
 			elseif guilty then
 				local loss = math.min(playerRep[trav.UserId], GameConfig.DETAINED_PENALTY)
 				playerRep[trav.UserId] -= loss
-				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil }
+				local fine = math.min(travProf.coins, math.floor(penaltyFine * GameConfig.CONFISCATION_FINE_RATE))
+				if fine > 0 then
+					DataProfileService.addCoins(trav, -fine, false)
+				end
+				DataProfileService.addSeasonXp(trav, 10, vipActive[trav.UserId] == true)
+				detainedUserIdThisRound = trav.UserId
+				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil, hits = 0, lastHitAt = 0 }
 				local root = rootPart(trav)
 				if root then
-					root:ApplyImpulse(GameConfig.DETAIN_SLIDE_IMPULSE * root.AssemblyMass)
+					pcall(function()
+						root:SetNetworkOwner(nil)
+					end)
+					local dtFlight = GameConfig.JAIL_FLIGHT_SEC
+					local vel = (GameConfig.JAIL_POS - root.Position) / dtFlight + Vector3.new(0, Workspace.Gravity * dtFlight / 2, 0)
+					root:ApplyImpulse((vel - root.AssemblyLinearVelocity) * root.AssemblyMass)
 				end
-				setResult(trav, "verdict_jail", -loss)
+				if fine > 0 then
+					setResult(trav, "verdict_jail_fine", -loss, fine)
+				else
+					setResult(trav, "verdict_jail", -loss)
+				end
 				notifyAll("traveler_detained", trav.DisplayName, nil)
 			else
 				local compensation = DataProfileService.addCoins(trav, 80, MonetizationService.hasGamepass(trav, "double_coins"))
+				DataProfileService.addSeasonXp(trav, 15, vipActive[trav.UserId] == true)
 				setResult(trav, "verdict_compensation", compensation)
 				notifyAll("traveler_compensated", trav.DisplayName, compensation)
 			end
@@ -553,15 +832,6 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	end
 
 	syncAll()
-end
-
-local function hasOfficer(): boolean
-	for _, role in pairs(playerRole) do
-		if role == "OFFICER" then
-			return true
-		end
-	end
-	return false
 end
 
 local function startInspection()
@@ -576,7 +846,7 @@ local function startInspection()
 			end
 		end
 	end
-	-- Luật chỉ có hiệu lực trong vòng đang soi, không sửa cấu hình vật phẩm.
+	activeDestination = DestinationConfig.forRound(roundNumber).id
 	flightEvent = nil
 	if roundNumber == nextEventRound then
 		flightEvent = events[rng:NextInteger(1, #events)]
@@ -584,7 +854,13 @@ local function startInspection()
 	end
 	local rush = flightEvent == "RUSH_HOUR"
 	table.clear(scans)
+	table.clear(k9UsedThisRound)
+	table.clear(k9AssistUsers)
+	k9OrganicHint = nil
+	detainedUserIdThisRound = nil
+	contradictionDetected = false
 	currentCase = table.remove(bagQueue, 1) or generateBotCase()
+	pickDutyOfficer()
 	phase = "INSPECTION"
 	verdict = nil
 	table.clear(personalResults)
@@ -602,6 +878,7 @@ local function startInspection()
 	setSirenColor(Color3.fromRGB(239, 68, 68), 0.5)
 	QueueVisuals.beginInspection(roundNumber, if rush then GameConfig.RUSH_SPEED else 1)
 	updateBags()
+	updateWorldBubble()
 end
 
 function CustomsRoundService.init(mapFolder: Folder, remotes: RemotesBundle)
@@ -614,6 +891,9 @@ end
 function CustomsRoundService.onPlayerAdded(player: Player)
 	playerRole[player.UserId] = "OFFICER"
 	playerRep[player.UserId] = GameConfig.STARTING_REPUTATION
+	if not dutyOfficerId then
+		dutyOfficerId = player.UserId
+	end
 	AchievementService.restoreBadges(player)
 	CustomsRoundService.refresh(player)
 end
@@ -631,8 +911,11 @@ function CustomsRoundService.onPlayerRemoving(userId: number)
 	local wasOfficer = playerRole[userId] == "OFFICER"
 	personalResults[userId] = nil
 	playerRole[userId] = nil
+	k9UsedThisRound[userId] = nil
+	if dutyOfficerId == userId then
+		pickDutyOfficer()
+	end
 	if wasOfficer and phase == "INSPECTION" and next(playerRole) and not hasOfficer() then
-		-- AI tiếp quản đúng va-li đang soi. Các mốc đếm ngược giữ thời gian còn lại.
 		local cut = math.max(0, phaseTimer - GameConfig.AI_INSPECT_SEC)
 		phaseTimer -= cut
 		replyDeadline = math.max(0, replyDeadline - cut)
@@ -648,6 +931,13 @@ function CustomsRoundService.onPlayerRemoving(userId: number)
 	detained[userId] = nil
 	winStreak[userId] = nil
 	playerLang[userId] = nil
+	for key in pairs(pairWrongApprovals) do
+		local prefix = tostring(userId) .. ":"
+		local suffix = ":" .. tostring(userId)
+		if string.sub(key, 1, #prefix) == prefix or string.sub(key, -#suffix) == suffix then
+			pairWrongApprovals[key] = nil
+		end
+	end
 	syncAll()
 end
 
@@ -681,6 +971,22 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 	if #itemIds == 0 or #itemIds > GameConfig.MAX_BAG_ITEMS or #bagQueue >= 12 then
 		return
 	end
+	local prof = DataProfileService.get(player)
+	local rankIndex = GameConfig.rankForScore(prof.correctCalls + prof.smuggleWins)
+	for _, itemId in ipairs(itemIds) do
+		local spec = findItemSpec(itemId)
+		if not spec then
+			return
+		end
+		if not DestinationConfig.isItemUnlocked(activeDestination, rankIndex, spec) then
+			local channels = remotesRef
+			if channels then
+				local lang = CustomsRoundService.getLanguage(player)
+				channels.toastNotify:FireClient(player, string.format(Localization.t(lang, "item_locked"), spec.unlockRank))
+			end
+			return
+		end
+	end
 	local decl = chooseDeclaration(itemIds)
 	local bag: ServerCase = {
 		travelerId = id,
@@ -688,7 +994,8 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 		declarationEn = decl.en,
 		declarationVi = decl.vi,
 		selectedIds = table.clone(itemIds),
-		skinId = DataProfileService.get(player).equippedSkin,
+		skinId = prof.equippedSkin,
+		stickerId = prof.equippedSticker,
 		isBot = false,
 	}
 	table.insert(bagQueue, bag)
@@ -698,13 +1005,13 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 end
 
 function CustomsRoundService.handleInterrogation(player: Player, action: "ask" | "answer", choice: number, round: number)
-	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or (choice ~= 1 and choice ~= 2) then
+	local maxQ = #interview.QUESTIONS
+	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or choice < 1 or choice > maxQ then
 		return
 	end
 	local role = playerRole[player.UserId]
 	local owner = not currentCase.isBot and player.UserId == currentCase.travelerId
 	if action == "ask" then
-		-- Tất cả Hải Quan cùng xử lý một va-li. Câu hỏi đầu tiên giữ lượt.
 		if role ~= "OFFICER" or owner or questionIndex then
 			return
 		end
@@ -715,7 +1022,6 @@ function CustomsRoundService.handleInterrogation(player: Player, action: "ask" |
 		elseif playerRole[currentCase.travelerId] ~= "SMUGGLER" then
 			defaultReply()
 		else
-			-- Dùng đồng hồ đếm ngược hiện tại, không kéo dài thời gian soi.
 			replyDeadline = math.max(0, phaseTimer - interview.REPLY_SECONDS)
 		end
 	elseif action == "answer" then
@@ -723,12 +1029,82 @@ function CustomsRoundService.handleInterrogation(player: Player, action: "ask" |
 		if not owner or role ~= "SMUGGLER" or not index or replyKey or replySecondsLeft() == 0 then
 			return
 		end
+		if choice ~= 1 and choice ~= 2 then
+			return
+		end
 		replyKey = interview.QUESTIONS[index].replies[choice]
-		mood = if choice == 1 then "CALM" else "NERVOUS"
+		contradictionDetected = checkBagContradiction(index, choice)
+		local foilLvl = DataProfileService.get(player).upgrades.foil_pro or 0
+		if contradictionDetected then
+			mood = if foilLvl >= 3 then "NERVOUS" else "SWEATING"
+		else
+			mood = if choice == 1 then "CALM" else "NERVOUS"
+		end
 	else
 		return
 	end
+	updateWorldBubble()
 	syncAll()
+end
+
+function CustomsRoundService.handleSpecialAction(player: Player, action: string, arg: number)
+	local id = player.UserId
+	if action == "k9_sniff" then
+		if phase ~= "INSPECTION" or phaseTimer <= 0 or arg ~= roundNumber then
+			return
+		end
+		if playerRole[id] ~= "OFFICER" or dutyOfficerId == id or k9UsedThisRound[id] then
+			return
+		end
+		k9UsedThisRound[id] = true
+		table.insert(k9AssistUsers, id)
+		local foundOrganic = false
+		for _, itemId in ipairs(currentCase.selectedIds) do
+			local spec = findItemSpec(itemId)
+			if spec and isBanned(spec) and spec.xrayTint == "ORGANIC" then
+				foundOrganic = true
+				break
+			end
+		end
+		k9OrganicHint = foundOrganic
+		if remotesRef then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if playerRole[plr.UserId] == "OFFICER" then
+					local lang = CustomsRoundService.getLanguage(plr)
+					remotesRef.toastNotify:FireClient(plr, Localization.t(lang, if foundOrganic then "k9_alert_yes" else "k9_alert_no"))
+				end
+			end
+		end
+		syncAll()
+	elseif action == "jail_hit" then
+		local sentence = detained[id]
+		if not sentence or sentence.hits >= GameConfig.JAIL_MINI_MAX_HITS then
+			return
+		end
+		local now = os.clock()
+		if now - sentence.lastHitAt < 1.2 then
+			return
+		end
+		sentence.lastHitAt = now
+		sentence.hits += 1
+		local lang = CustomsRoundService.getLanguage(player)
+		if arg == 1 then
+			local reduction = math.min(sentence.seconds, GameConfig.JAIL_MINI_REDUCE_SEC)
+			sentence.seconds -= reduction
+			if sentence.seconds <= 0 then
+				release(player, false)
+			end
+			local channels = remotesRef
+			if channels then
+				channels.toastNotify:FireClient(player, string.format(Localization.t(lang, "jail_hit_ok"), math.ceil(reduction)))
+			end
+		else
+			if remotesRef then
+				remotesRef.toastNotify:FireClient(player, Localization.t(lang, "jail_hit_miss"))
+			end
+		end
+		syncPlayer(player)
+	end
 end
 
 function CustomsRoundService.recordScan(player: Player, round: number)
@@ -739,6 +1115,14 @@ end
 
 function CustomsRoundService.handleOfficerDecision(player: Player, decision: "approve" | "detain", round: number)
 	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or playerRole[player.UserId] ~= "OFFICER" then
+		return
+	end
+	if dutyOfficerId ~= nil and dutyOfficerId ~= player.UserId then
+		if remotesRef then
+			local duty = Players:GetPlayerByUserId(dutyOfficerId)
+			local name = if duty then duty.DisplayName else "Officer"
+			remotesRef.toastNotify:FireClient(player, string.format(Localization.t(CustomsRoundService.getLanguage(player), "duty_wait"), name))
+		end
 		return
 	end
 	if not currentCase.isBot and currentCase.travelerId == player.UserId then
@@ -767,6 +1151,7 @@ function CustomsRoundService.heartbeat(dt: number)
 	local expired = phase == "INSPECTION" and questionIndex ~= nil and not replyKey and replySecondsLeft() == 0
 	if expired then
 		defaultReply()
+		updateWorldBubble()
 	end
 	if phaseTimer <= 0 then
 		if phase == "INSPECTION" then
@@ -783,7 +1168,6 @@ function CustomsRoundService.heartbeat(dt: number)
 	syncAccum += dt
 	if expired or syncAccum >= 0.45 then
 		syncAccum = 0
-		-- Chỉ gửi nhịp âm thanh đến hạn, không gửi danh sách hay vị trí món.
 		local cue: GameTypes.InspectionCue? = nil
 		if phase == "INSPECTION" then
 			if phaseTimer <= tickAt then

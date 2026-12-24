@@ -1,11 +1,158 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
   <External>null</External><External>nil</External>
-  <Item class="Folder" referent="RBX1100020"><Properties><string name="Name">Game_11_Airport_Customs_Chaos_Package</string></Properties>
-    <Item class="Folder" referent="RBX1100006"><Properties><string name="Name">Shared</string></Properties>
+  <Item class="Folder" referent="RBX1100023"><Properties><string name="Name">Game_11_Airport_Customs_Chaos_Package</string></Properties>
+    <Item class="Folder" referent="RBX1100007"><Properties><string name="Name">Shared</string></Properties>
     <Item class="ModuleScript" referent="RBX1100001">
+      <Properties><string name="Name">DestinationConfig</string><ProtectedString name="Source"><![CDATA[--!strict
+-- src/shared/DestinationConfig.luau
+-- Luật chuyến bay theo điểm đến (xoay vòng mỗi 4 lượt)
+
+local GameTypes = require(script.Parent:WaitForChild("GameTypes"))
+local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+
+export type DestinationId = GameTypes.DestinationId
+
+export type DestinationSpec = {
+	id: DestinationId,
+	code: string,
+	nameKey: string,
+	ruleKey: string,
+	accent: Color3,
+	unlockItems: { string },
+	banOrganicExceptClothes: boolean,
+	electronicsBonusMult: number,
+	organicCatchBonusMult: number,
+	rewardMult: number,
+	penaltyMult: number,
+	toyCleanMult: number,
+	toyRealCatchMult: number,
+}
+
+local DestinationConfig = {}
+
+local LIST: { DestinationSpec } = {
+	{
+		id = "STANDARD",
+		code = "INT-01",
+		nameKey = "dest_standard",
+		ruleKey = "dest_rule_standard",
+		accent = Color3.fromRGB(56, 189, 248),
+		unlockItems = {},
+		banOrganicExceptClothes = false,
+		electronicsBonusMult = 1.0,
+		organicCatchBonusMult = 1.0,
+		rewardMult = 1.0,
+		penaltyMult = 1.0,
+		toyCleanMult = 1.0,
+		toyRealCatchMult = 1.0,
+	},
+	{
+		id = "TOKYO",
+		code = "HND-09",
+		nameKey = "dest_tokyo",
+		ruleKey = "dest_rule_tokyo",
+		accent = Color3.fromRGB(244, 114, 182),
+		unlockItems = { "robo_cat", "karaoke_speaker" },
+		banOrganicExceptClothes = false,
+		electronicsBonusMult = 1.35,
+		organicCatchBonusMult = 1.0,
+		rewardMult = 1.0,
+		penaltyMult = 1.0,
+		toyCleanMult = 1.0,
+		toyRealCatchMult = 1.0,
+	},
+	{
+		id = "TROPICAL",
+		code = "BALI-04",
+		nameKey = "dest_tropical",
+		ruleKey = "dest_rule_tropical",
+		accent = Color3.fromRGB(74, 222, 128),
+		unlockItems = {},
+		banOrganicExceptClothes = true,
+		electronicsBonusMult = 1.0,
+		organicCatchBonusMult = 1.4,
+		rewardMult = 1.0,
+		penaltyMult = 1.0,
+		toyCleanMult = 1.0,
+		toyRealCatchMult = 1.0,
+	},
+	{
+		id = "ROYAL_GALA",
+		code = "RYL-77",
+		nameKey = "dest_royal",
+		ruleKey = "dest_rule_royal",
+		accent = Color3.fromRGB(251, 191, 36),
+		unlockItems = { "dragon_egg", "gold_brick" },
+		banOrganicExceptClothes = false,
+		electronicsBonusMult = 1.0,
+		organicCatchBonusMult = 1.0,
+		rewardMult = 1.4,
+		penaltyMult = 1.4,
+		toyCleanMult = 1.0,
+		toyRealCatchMult = 1.0,
+	},
+	{
+		id = "TOY_FAIR",
+		code = "TOY-12",
+		nameKey = "dest_toy",
+		ruleKey = "dest_rule_toy",
+		accent = Color3.fromRGB(167, 139, 250),
+		unlockItems = {},
+		banOrganicExceptClothes = false,
+		electronicsBonusMult = 1.0,
+		organicCatchBonusMult = 1.0,
+		rewardMult = 1.0,
+		penaltyMult = 1.0,
+		toyCleanMult = 2.0,
+		toyRealCatchMult = 1.5,
+	},
+}
+
+local BY_ID: { [DestinationId]: DestinationSpec } = {}
+for _, spec in ipairs(LIST) do
+	BY_ID[spec.id] = spec
+end
+
+DestinationConfig.ROTATION_ROUNDS = 4
+DestinationConfig.LIST = LIST
+
+function DestinationConfig.get(id: DestinationId): DestinationSpec
+	return BY_ID[id] or LIST[1]
+end
+
+function DestinationConfig.forRound(roundNumber: number): DestinationSpec
+	local slot = math.floor(math.max(0, roundNumber - 1) / DestinationConfig.ROTATION_ROUNDS)
+	return LIST[(slot % #LIST) + 1]
+end
+
+function DestinationConfig.isUnlockedByDestination(id: DestinationId, itemId: string): boolean
+	local spec = DestinationConfig.get(id)
+	return table.find(spec.unlockItems, itemId) ~= nil
+end
+
+function DestinationConfig.isItemUnlocked(id: DestinationId, rank: number, item: typeof(GameConfig.ITEMS[1])): boolean
+	return rank >= item.unlockRank or DestinationConfig.isUnlockedByDestination(id, item.id)
+end
+
+-- Chỉ cập nhật danh sách đang soạn. Va-li đã gửi có bản sao riêng trên server.
+function DestinationConfig.pruneLockedItems(id: DestinationId, rank: number, selection: { string })
+	for _, item in ipairs(GameConfig.ITEMS) do
+		if not DestinationConfig.isItemUnlocked(id, rank, item) then
+			local index = table.find(selection, item.id)
+			if index then
+				table.remove(selection, index)
+			end
+		end
+	end
+end
+
+return DestinationConfig
+]]></ProtectedString></Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX1100002">
       <Properties><string name="Name">GameConfig</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/GameConfig.luau
--- Dữ liệu vật phẩm soi X-Ray, câu khai báo, nâng cấp F2P & AI Bot cho Game 11: Airport Customs Chaos
+-- Dữ liệu vật phẩm soi X-Ray, câu khai báo, nâng cấp F2P, cosmetic sinks & AI Bot cho Game 11: Airport Customs Chaos
 
 type Declaration = { en: string, vi: string, itemId: string? }
 
@@ -13,8 +160,29 @@ export type Skin = {
 	id: string, nameEn: string, nameVi: string, price: number,
 	color: Color3, trim: Color3, material: Enum.Material,
 }
+export type StampStyle = {
+	id: string, nameEn: string, nameVi: string, price: number,
+	approveColor: Color3, detainColor: Color3, bgColor: Color3,
+}
+export type StickerStyle = {
+	id: string, nameEn: string, nameVi: string, price: number,
+	color: Color3, mark: string,
+}
+export type RankSpec = {
+	index: number, minScore: number, nameEn: string, nameVi: string, color: Color3,
+}
+export type SeasonTier = {
+	tier: number, xp: number, rewardCoins: number, bonusSticker: string?, bonusStamp: string?, vipExtraCoins: number,
+}
 export type Achievement = {
 	id: string, nameEn: string, nameVi: string, goal: number, reward: number, badgeId: number,
+}
+export type QuestionSpec = {
+	id: string,
+	prompt: string,
+	replies: { string },
+	stammer: string,
+	contradictOnSafe: ("METAL" | "ORGANIC" | "NOISY")?,
 }
 
 local GameConfig = {
@@ -24,15 +192,44 @@ local GameConfig = {
 	AI_INSPECT_SEC = 4,
 	VERDICT_SEC = 5,
 	MAX_BAG_ITEMS = 4,
+	MAX_FOIL_OBSCURED = 2,
+	MAX_ACTIVE_DUTY_OFFICERS = 1,
+	WIN_TRADE_LIMIT = 2,
 	INTERROGATION = {
 		REPLY_SECONDS = 4,
 		DEFAULT_REPLY = 1,
 		BOT_CLUE_CHANCE = 0.28,
 		CONTRABAND_BONUS = 0.12,
 		QUESTIONS = {
-			{ prompt = "interrogate_noise", replies = { "interrogate_wheels", "interrogate_alarm" }, stammer = "interrogate_stammer_noise" },
-			{ prompt = "interrogate_pocket", replies = { "interrogate_socks", "interrogate_zipper" }, stammer = "interrogate_stammer_pocket" },
-		},
+			{
+				id = "noise",
+				prompt = "interrogate_noise",
+				replies = { "interrogate_wheels", "interrogate_alarm" },
+				stammer = "interrogate_stammer_noise",
+				contradictOnSafe = "NOISY",
+			},
+			{
+				id = "pocket",
+				prompt = "interrogate_pocket",
+				replies = { "interrogate_socks", "interrogate_zipper" },
+				stammer = "interrogate_stammer_pocket",
+				contradictOnSafe = nil,
+			},
+			{
+				id = "metal",
+				prompt = "interrogate_metal_q",
+				replies = { "interrogate_no_metal", "interrogate_some_metal" },
+				stammer = "interrogate_all_metal",
+				contradictOnSafe = "METAL",
+			},
+			{
+				id = "organic",
+				prompt = "interrogate_organic_q",
+				replies = { "interrogate_no_organic", "interrogate_snack_only" },
+				stammer = "interrogate_stammer_organic",
+				contradictOnSafe = "ORGANIC",
+			},
+		} :: { QuestionSpec },
 	},
 	FLIGHT_EVENT_MIN_GAP = 4,
 	FLIGHT_EVENT_MAX_GAP = 5,
@@ -43,6 +240,10 @@ local GameConfig = {
 		METAL_START = 35,
 		DANGER_START = 70,
 		AUTO_FOCUS_LEVEL = 2,
+		FULL_AUTOFOCUS_LEVEL = 5,
+		BAND_ICON_LEVEL = 4,
+		FAST_STAMP_SEC = 8,
+		FAST_STAMP_BONUS = 0.10,
 		SWEEP_SECONDS = 0.58,
 	},
 
@@ -52,31 +253,36 @@ local GameConfig = {
 	REP_RECOVERY = 2,
 	DETAINED_PENALTY = 15,
 	DETENTION_SEC = 15,
+	JAIL_FLIGHT_SEC = 0.72,
+	JAIL_MINI_REDUCE_SEC = 3,
+	JAIL_MINI_MAX_HITS = 2,
 	WRONG_DETAIN_PENALTY = 15,
-	CORRECT_DETAIN_REWARD = 160,
-	CORRECT_APPROVE_REWARD = 90,
-	SMUGGLE_CLEAN_BONUS = 60,
+	CORRECT_DETAIN_REWARD = 185,
+	CORRECT_APPROVE_REWARD = 115,
+	K9_ASSIST_REWARD = 50,
+	SMUGGLE_CLEAN_BONUS = 50,
+	CONFISCATION_FINE_RATE = 0.5,
 
 	DETAIN_SLIDE_IMPULSE = Vector3.new(-68, 22, 0),
 	BOARDING_POS = Vector3.new(28, 3, -12),
 	JAIL_POS = Vector3.new(-30, 3, -12),
-	OFFICER_POS = Vector3.new(0, 3, 6),
+	OFFICER_POS = Vector3.new(0, 3, 13),
 
 	ITEMS = {
-		{ id = "bread", nameEn = "Baguette", nameVi = "Bánh Mì", contraband = false, xrayTint = "ORGANIC", reward = 20, penalty = 0 },
-		{ id = "clothes", nameEn = "Socks Pack", nameVi = "Vớ Du Lịch", contraband = false, xrayTint = "ORGANIC", reward = 15, penalty = 0 },
-		{ id = "laptop", nameEn = "Old Laptop", nameVi = "Laptop Cũ", contraband = false, xrayTint = "METAL", reward = 35, penalty = 0 },
-		{ id = "chicken", nameEn = "Live Chicken", nameVi = "Gà Sống!", contraband = true, xrayTint = "ORGANIC", reward = 140, penalty = 70 },
-		{ id = "gold_brick", nameEn = "Fake Gold", nameVi = "Vàng Giả", contraband = true, xrayTint = "METAL", reward = 190, penalty = 90 },
-		{ id = "rubber_snake", nameEn = "Giant Snake", nameVi = "Rắn Nhựa", contraband = true, xrayTint = "ORGANIC", reward = 120, penalty = 50 },
-		{ id = "tick_clock", nameEn = "Ticking Clock", nameVi = "Đồng Hồ Tích Tắc", contraband = true, xrayTint = "DANGER", reward = 260, penalty = 120 },
-		{ id = "mystery_potion", nameEn = "Fizz Potion", nameVi = "Thuốc Bí Ẩn", contraband = true, xrayTint = "DANGER", reward = 210, penalty = 100 },
-		{ id = "lead_foil", nameEn = "Lead Foil", nameVi = "Giấy Bạc Chì", contraband = false, xrayTint = "METAL", reward = 10, penalty = 0 },
-		{ id = "dragon_egg", seasonTag = "LUNAR_NEW_YEAR", nameEn = "Dragon Egg", nameVi = "Trứng Rồng", contraband = true, xrayTint = "DANGER", reward = 600, penalty = 300 },
-		{ id = "karaoke_speaker", seasonTag = "FESTIVAL", nameEn = "Karaoke Speaker", nameVi = "Loa Kẹo Kéo", contraband = true, xrayTint = "METAL", reward = 225, penalty = 105 },
-		{ id = "robo_cat", seasonTag = "FUTURE", nameEn = "Robo Cat", nameVi = "Mèo Máy", contraband = true, xrayTint = "METAL", reward = 240, penalty = 110 },
-		{ id = "toy_clock", seasonTag = "TOY_FAIR", nameEn = "Toy Clock", nameVi = "Đồng Hồ Đồ Chơi", contraband = false, xrayTint = "METAL", reward = 45, penalty = 0 },
-		{ id = "plush_chicken", seasonTag = "TOY_FAIR", nameEn = "Plush Chicken", nameVi = "Gà Bông", contraband = false, xrayTint = "ORGANIC", reward = 40, penalty = 0 },
+		{ id = "bread", unlockRank = 0, nameEn = "Baguette", nameVi = "Bánh Mì", contraband = false, xrayTint = "ORGANIC", reward = 25, penalty = 0 },
+		{ id = "clothes", unlockRank = 0, nameEn = "Socks Pack", nameVi = "Vớ Du Lịch", contraband = false, xrayTint = "ORGANIC", reward = 20, penalty = 0 },
+		{ id = "laptop", unlockRank = 0, nameEn = "Old Laptop", nameVi = "Laptop Cũ", contraband = false, xrayTint = "METAL", reward = 40, penalty = 0 },
+		{ id = "chicken", unlockRank = 0, nameEn = "Live Chicken", nameVi = "Gà Sống!", contraband = true, xrayTint = "ORGANIC", reward = 125, penalty = 65 },
+		{ id = "gold_brick", unlockRank = 0, nameEn = "Fake Gold", nameVi = "Vàng Giả", contraband = true, xrayTint = "METAL", reward = 155, penalty = 85 },
+		{ id = "rubber_snake", unlockRank = 0, nameEn = "Giant Snake", nameVi = "Rắn Nhựa", contraband = true, xrayTint = "ORGANIC", reward = 110, penalty = 55 },
+		{ id = "tick_clock", unlockRank = 2, nameEn = "Ticking Clock", nameVi = "Đồng Hồ Tích Tắc", contraband = true, xrayTint = "DANGER", reward = 195, penalty = 110 },
+		{ id = "mystery_potion", unlockRank = 1, nameEn = "Fizz Potion", nameVi = "Thuốc Bí Ẩn", contraband = true, xrayTint = "DANGER", reward = 165, penalty = 90 },
+		{ id = "lead_foil", unlockRank = 0, nameEn = "Lead Foil", nameVi = "Giấy Bạc Chì", contraband = false, xrayTint = "METAL", reward = 10, penalty = 0 },
+		{ id = "dragon_egg", seasonTag = "LUNAR_NEW_YEAR", unlockRank = 3, nameEn = "Dragon Egg", nameVi = "Trứng Rồng", contraband = true, xrayTint = "DANGER", reward = 380, penalty = 220 },
+		{ id = "karaoke_speaker", seasonTag = "FESTIVAL", unlockRank = 1, nameEn = "Karaoke Speaker", nameVi = "Loa Kẹo Kéo", contraband = true, xrayTint = "METAL", reward = 175, penalty = 95 },
+		{ id = "robo_cat", seasonTag = "FUTURE", unlockRank = 2, nameEn = "Robo Cat", nameVi = "Mèo Máy", contraband = true, xrayTint = "METAL", reward = 185, penalty = 100 },
+		{ id = "toy_clock", seasonTag = "TOY_FAIR", unlockRank = 0, nameEn = "Toy Clock", nameVi = "Đồng Hồ Đồ Chơi", contraband = false, xrayTint = "METAL", reward = 50, penalty = 0 },
+		{ id = "plush_chicken", seasonTag = "TOY_FAIR", unlockRank = 0, nameEn = "Plush Chicken", nameVi = "Gà Bông", contraband = false, xrayTint = "ORGANIC", reward = 45, penalty = 0 },
 	},
 
 	DECLARATIONS = {
@@ -96,11 +302,47 @@ local GameConfig = {
 	DEFAULT_SKIN = "classic_amber",
 	SKINS = {
 		{ id = "classic_amber", nameEn = "Classic Amber", nameVi = "Hổ Phách Cổ Điển", price = 0, color = Color3.fromRGB(245, 158, 11), trim = Color3.fromRGB(30, 41, 59), material = Enum.Material.SmoothPlastic },
-		{ id = "royal_gold", nameEn = "Dragon Gold", nameVi = "Va-li Vàng Rồng", price = 1200, color = Color3.fromRGB(255, 194, 42), trim = Color3.fromRGB(146, 25, 44), material = Enum.Material.Metal },
-		{ id = "cyber_neon", nameEn = "Cyberpunk", nameVi = "Va-li Cyberpunk", price = 900, color = Color3.fromRGB(23, 224, 255), trim = Color3.fromRGB(126, 34, 206), material = Enum.Material.Neon },
-		{ id = "chicken_plush", nameEn = "Plush Chicken", nameVi = "Va-li Gà Bông", price = 450, color = Color3.fromRGB(255, 246, 184), trim = Color3.fromRGB(234, 88, 12), material = Enum.Material.Fabric },
-		{ id = "stealth_agent", nameEn = "Stealth Agent", nameVi = "Va-li Điệp Viên", price = 1500, color = Color3.fromRGB(18, 24, 37), trim = Color3.fromRGB(52, 211, 153), material = Enum.Material.Metal },
+		{ id = "royal_gold", nameEn = "Dragon Gold", nameVi = "Va-li Vàng Rồng", price = 1800, color = Color3.fromRGB(255, 194, 42), trim = Color3.fromRGB(146, 25, 44), material = Enum.Material.Metal },
+		{ id = "cyber_neon", nameEn = "Cyberpunk", nameVi = "Va-li Cyberpunk", price = 1400, color = Color3.fromRGB(23, 224, 255), trim = Color3.fromRGB(126, 34, 206), material = Enum.Material.Neon },
+		{ id = "chicken_plush", nameEn = "Plush Chicken", nameVi = "Va-li Gà Bông", price = 750, color = Color3.fromRGB(255, 246, 184), trim = Color3.fromRGB(234, 88, 12), material = Enum.Material.Fabric },
+		{ id = "stealth_agent", nameEn = "Stealth Agent", nameVi = "Va-li Điệp Viên", price = 2400, color = Color3.fromRGB(18, 24, 37), trim = Color3.fromRGB(52, 211, 153), material = Enum.Material.Metal },
 	} :: { Skin },
+
+	DEFAULT_STAMP = "classic",
+	STAMPS = {
+		{ id = "classic", nameEn = "Classic Ink", nameVi = "Mực Cổ Điển", price = 0, approveColor = Color3.fromRGB(74, 252, 156), detainColor = Color3.fromRGB(255, 97, 87), bgColor = Color3.fromRGB(5, 14, 26) },
+		{ id = "inferno", nameEn = "Inferno Seal", nameVi = "Con Dấu Lửa", price = 1200, approveColor = Color3.fromRGB(253, 224, 71), detainColor = Color3.fromRGB(249, 115, 22), bgColor = Color3.fromRGB(48, 12, 10) },
+		{ id = "cyber", nameEn = "Holo Cyber", nameVi = "Dấu Hologram", price = 1800, approveColor = Color3.fromRGB(34, 211, 238), detainColor = Color3.fromRGB(232, 121, 249), bgColor = Color3.fromRGB(14, 18, 46) },
+		{ id = "royal", nameEn = "Imperial Gold", nameVi = "Ấn Hoàng Gia", price = 2800, approveColor = Color3.fromRGB(250, 204, 21), detainColor = Color3.fromRGB(244, 63, 94), bgColor = Color3.fromRGB(34, 20, 4) },
+	} :: { StampStyle },
+
+	DEFAULT_STICKER = "boarding",
+	STICKERS = {
+		{ id = "boarding", nameEn = "Paper Tag", nameVi = "Thẻ Giấy", price = 0, color = Color3.fromRGB(254, 249, 195), mark = "✈" },
+		{ id = "vip_star", nameEn = "Gold Star", nameVi = "Sao Vàng", price = 850, color = Color3.fromRGB(251, 191, 36), mark = "★" },
+		{ id = "danger_tape", nameEn = "Hazard Tape", nameVi = "Băng Cảnh Báo", price = 1350, color = Color3.fromRGB(239, 68, 68), mark = "!" },
+		{ id = "neon_paw", nameEn = "K9 Paw", nameVi = "Dấu Chân K9", price = 1950, color = Color3.fromRGB(34, 211, 238), mark = "✦" },
+	} :: { StickerStyle },
+
+	RANKS = {
+		{ index = 0, minScore = 0, nameEn = "Cadet", nameVi = "Thực Tập", color = Color3.fromRGB(148, 163, 184) },
+		{ index = 1, minScore = 5, nameEn = "Inspector", nameVi = "Kiểm Soát", color = Color3.fromRGB(94, 234, 212) },
+		{ index = 2, minScore = 15, nameEn = "Senior", nameVi = "Chuyên Viên", color = Color3.fromRGB(56, 189, 248) },
+		{ index = 3, minScore = 30, nameEn = "Captain", nameVi = "Đội Trưởng", color = Color3.fromRGB(251, 191, 36) },
+		{ index = 4, minScore = 60, nameEn = "Director", nameVi = "Cục Trưởng", color = Color3.fromRGB(244, 114, 182) },
+		{ index = 5, minScore = 100, nameEn = "Legend", nameVi = "Huyền Thoại", color = Color3.fromRGB(253, 224, 71) },
+	} :: { RankSpec },
+
+	SEASON_PASS = {
+		{ tier = 1, xp = 50, rewardCoins = 120, bonusSticker = nil, bonusStamp = nil, vipExtraCoins = 60 },
+		{ tier = 2, xp = 120, rewardCoins = 180, bonusSticker = nil, bonusStamp = nil, vipExtraCoins = 90 },
+		{ tier = 3, xp = 210, rewardCoins = 240, bonusSticker = "vip_star", bonusStamp = nil, vipExtraCoins = 120 },
+		{ tier = 4, xp = 320, rewardCoins = 320, bonusSticker = nil, bonusStamp = nil, vipExtraCoins = 160 },
+		{ tier = 5, xp = 450, rewardCoins = 400, bonusSticker = nil, bonusStamp = "inferno", vipExtraCoins = 200 },
+		{ tier = 6, xp = 600, rewardCoins = 500, bonusSticker = nil, bonusStamp = nil, vipExtraCoins = 250 },
+		{ tier = 7, xp = 780, rewardCoins = 650, bonusSticker = "neon_paw", bonusStamp = nil, vipExtraCoins = 300 },
+		{ tier = 8, xp = 1000, rewardCoins = 1000, bonusSticker = nil, bonusStamp = "royal", vipExtraCoins = 500 },
+	} :: { SeasonTier },
 
 	-- Điền 6 Badge ID tại đây. AchievementService đọc cùng danh sách khi cấp và khôi phục.
 	ACHIEVEMENTS = {
@@ -113,16 +355,18 @@ local GameConfig = {
 	} :: { Achievement },
 
 	F2P_UPGRADES = {
-		{ id = "hd_xray", nameEn = "HD X-Ray Lens", nameVi = "Thấu Kính X-Ray HD", baseCost = 180, stepCost = 150, maxLevel = 5 },
-		{ id = "foil_pro", nameEn = "Lead Lining", nameVi = "Lót Chì Ngụy Trang", baseCost = 220, stepCost = 160, maxLevel = 5 },
-		{ id = "fast_stamp", nameEn = "Turbo Stamp", nameVi = "Con Dấu Nhanh", baseCost = 200, stepCost = 140, maxLevel = 5 },
-		{ id = "gold_luggage", nameEn = "Gold Suitcase", nameVi = "Va-li Vàng", baseCost = 260, stepCost = 190, maxLevel = 5 },
+		{ id = "hd_xray", nameEn = "HD X-Ray Lens", nameVi = "Thấu Kính X-Ray HD", baseCost = 280, stepCost = 260, maxLevel = 5 },
+		{ id = "foil_pro", nameEn = "Lead Lining", nameVi = "Lót Chì Ngụy Trang", baseCost = 320, stepCost = 280, maxLevel = 5 },
+		{ id = "fast_stamp", nameEn = "Turbo Stamp", nameVi = "Con Dấu Nhanh", baseCost = 300, stepCost = 250, maxLevel = 5 },
+		{ id = "gold_luggage", nameEn = "Gold Suitcase", nameVi = "Va-li Vàng", baseCost = 360, stepCost = 320, maxLevel = 5 },
 	},
 
 	GIFTCODES = {
 		CUSTOMS11 = 250,
 		XRAYPRO = 300,
 		CHICKENPASS = 350,
+		FLIGHT2026 = 400,
+		K9SQUAD = 300,
 	} :: { [string]: number },
 
 	DAILY_REWARDS = { 90, 140, 200, 280, 380, 500, 750 },
@@ -137,6 +381,27 @@ function GameConfig.aiCatchChance(bannedCount: number, foil: boolean, foilLevel:
 	return math.clamp(base - foilLevel * 0.05 + extra, 0.08, 0.90)
 end
 
+function GameConfig.reputationMultiplier(rep: number): number
+	if rep >= 90 then
+		return 1.2
+	elseif rep >= 50 then
+		return 1.0
+	elseif rep >= 20 then
+		return 0.8
+	end
+	return 0.6
+end
+
+function GameConfig.rankForScore(score: number): number
+	local rank = 0
+	for _, spec in ipairs(GameConfig.RANKS) do
+		if score >= spec.minScore then
+			rank = spec.index
+		end
+	end
+	return rank
+end
+
 function GameConfig.findSkin(id: string): Skin?
 	for _, skin in ipairs(GameConfig.SKINS) do
 		if skin.id == id then
@@ -146,10 +411,28 @@ function GameConfig.findSkin(id: string): Skin?
 	return nil
 end
 
+function GameConfig.findStamp(id: string): StampStyle?
+	for _, stamp in ipairs(GameConfig.STAMPS) do
+		if stamp.id == id then
+			return stamp
+		end
+	end
+	return nil
+end
+
+function GameConfig.findSticker(id: string): StickerStyle?
+	for _, sticker in ipairs(GameConfig.STICKERS) do
+		if sticker.id == id then
+			return sticker
+		end
+	end
+	return nil
+end
+
 return GameConfig
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100002">
+    <Item class="ModuleScript" referent="RBX1100003">
       <Properties><string name="Name">GameTypes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/GameTypes.luau
 -- Kiểu dữ liệu nghiêm ngặt cho Game 11: Airport Customs Chaos
@@ -161,10 +444,12 @@ export type Verdict = "approved" | "detained" | "wrong"
 export type InspectionCue = "tick" | "cluck"
 export type FlightEvent = "DOUBLE_BOUNTY" | "STRICT_ORGANIC_BAN" | "RUSH_HOUR"
 export type XrayTint = "ORGANIC" | "METAL" | "DANGER"
+export type DestinationId = "STANDARD" | "TOKYO" | "TROPICAL" | "ROYAL_GALA" | "TOY_FAIR"
 
 export type BaggageItemSpec = {
 	id: string,
 	seasonTag: string?,
+	unlockRank: number,
 	nameEn: string,
 	nameVi: string,
 	contraband: boolean,
@@ -192,6 +477,11 @@ export type ActiveCase = {
 	-- Chỉ có trong StateSync gửi cho hành khách sở hữu va-li.
 	selectedIds: { string }?,
 	isBot: boolean,
+	dutyOfficerId: number?,
+	destinationId: DestinationId?,
+	k9OrganicAlert: boolean?,
+	detainedUserId: number?,
+	stickerId: string?,
 }
 
 export type PlayerSnapshot = {
@@ -199,18 +489,31 @@ export type PlayerSnapshot = {
 	role: RoleKind,
 	correctCalls: number,
 	smuggleWins: number,
+	careerScore: number,
+	rankIndex: number,
 	reputation: number,
 	ownedSkins: { [string]: boolean },
 	equippedSkin: string,
+	ownedStamps: { [string]: boolean },
+	equippedStamp: string,
+	ownedStickers: { [string]: boolean },
+	equippedSticker: string,
 	achievements: { [string]: boolean },
+	seasonXp: number,
+	seasonClaimed: { [number]: boolean },
 	winStreak: number,
 	jailSeconds: number,
+	jailHits: number,
 	bailCredits: number,
 	streak: number,
 	upgrades: { [string]: number },
 	dailyQuestProgress: number,
 	dailyQuestGoal: number,
 	dailyQuestClaimed: boolean,
+	tutorialDone: boolean,
+	saveWarning: boolean,
+	isDutyOfficer: boolean,
+	canK9Sniff: boolean,
 	vipPass: boolean,
 	doubleCoins: boolean,
 	xrayProPass: boolean,
@@ -222,12 +525,16 @@ export type Interrogation = {
 	replyKey: string?,
 	secondsLeft: number,
 	mood: TravelerMood,
+	contradiction: boolean?,
 }
 
 export type StatePayload = {
 	phase: RoundPhase,
 	interrogation: Interrogation?,
 	flightEvent: FlightEvent?,
+	destinationId: DestinationId,
+	k9OrganicHint: boolean?,
+	detainedUserId: number?,
 	verdict: Verdict?,
 	madeDecision: boolean,
 	inspectionCue: InspectionCue?,
@@ -246,7 +553,7 @@ export type StatePayload = {
 return {}
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100003">
+    <Item class="ModuleScript" referent="RBX1100004">
       <Properties><string name="Name">Localization</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/Localization.luau
 -- Song ngữ tự động EN/VI cho Game 11: Airport Customs Chaos
@@ -277,20 +584,38 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	role_timer = { en = "%s · %ds", vi = "%s · %d giây" },
 	robux_price = { en = "%s (%d R$)", vi = "%s (%d R$)" },
 	tab_store = { en = "STORE", vi = "MUA SẮM" },
-	tab_skins = { en = "SKINS", vi = "VA-LI" },
-	tab_achievements = { en = "ACHIEVEMENTS", vi = "THÀNH TỰU" },
+	tab_skins = { en = "STYLE", vi = "NGOẠI HÌNH" },
+	tab_achievements = { en = "GOALS", vi = "MỤC TIÊU" },
+	style_skins = { en = "BAGS", vi = "VA-LI" },
+	style_stamps = { en = "STAMPS", vi = "CON DẤU" },
+	style_stickers = { en = "STICKERS", vi = "NHÃN DÁN" },
+	goal_badges = { en = "BADGES", vi = "THÀNH TỰU" },
+	goal_pass = { en = "FLIGHT PASS", vi = "VÉ CHUYẾN BAY" },
 	skin_price = { en = "Buy · %d Coins", vi = "Mua · %d Xu" },
 	skin_equip = { en = "Equip", vi = "Trang bị" },
 	skin_active = { en = "Equipped", vi = "Đang dùng" },
 	skin_applied = { en = "Equipped %s for your next bag", vi = "Đã chọn %s cho va-li tiếp theo" },
 	skin_invalid = { en = "Skin unavailable", vi = "Mẫu va-li không khả dụng" },
+	stamp_applied = { en = "Equipped stamp: %s", vi = "Đã chọn con dấu: %s" },
+	stamp_invalid = { en = "Stamp unavailable", vi = "Con dấu không khả dụng" },
+	sticker_applied = { en = "Equipped sticker: %s", vi = "Đã chọn nhãn dán: %s" },
+	sticker_invalid = { en = "Sticker unavailable", vi = "Nhãn dán không khả dụng" },
+	pass_tier_label = { en = "Tier %d · %d XP · +%d Coins", vi = "Mốc %d · %d XP · +%d Xu" },
+	pass_tier_claimed = { en = "✓ Tier %d · Claimed", vi = "✓ Mốc %d · Đã nhận" },
+	pass_tier_claim = { en = "Claim Tier %d (+%d Coins)", vi = "Nhận mốc %d (+%d Xu)" },
+	pass_claimed_toast = { en = "Flight Pass Tier %d: +%d Coins!", vi = "Vé chuyến bay mốc %d: +%d Xu!" },
+	pass_unavailable = { en = "Reach the XP goal first.", vi = "Chưa đủ XP cho mốc này." },
+	pass_xp_line = { en = "Season XP: %d", vi = "XP mùa giải: %d" },
 	achievement_win = { en = "★ %s · +%d Coins", vi = "★ %s · +%d Xu" },
 	achievement_goal = { en = "%s · %d/%d · +%d Coins", vi = "%s · %d/%d · +%d Xu" },
 	achievement_done = { en = "✓ %s · Claimed", vi = "✓ %s · Đã nhận" },
 	foil_goal = { en = "Catch contraband wrapped in foil", vi = "Bắt hàng cấm bọc chì" },
 	vip_pending = { en = "VIP check unavailable. Try again. No Coins spent.", vi = "Chưa xác minh được VIP. Hãy thử lại. Không trừ Xu." },
-	vip_perks = { en = "+20% Rep · 2× recovery · Stealth Agent", vi = "+20% uy tín · hồi gấp đôi · Va-li Điệp Viên" },
+	vip_perks = { en = "+20% Rep · 2× recovery · +25% Pass XP · Stealth Agent", vi = "+20% uy tín · hồi gấp đôi · +25% XP Vé · Va-li Điệp Viên" },
 	jail_timer = { en = "Detained · Free release in %ds", vi = "Tạm giam · Tự thả sau %d giây" },
+	jail_break_btn = { en = "PUSH BAR (%d/%d) · -%ds", vi = "BẤM THOÁT (%d/%d) · -%d giây" },
+	jail_hit_ok = { en = "Nice timing! -%ds detention", vi = "Chuẩn nhịp! Giảm %d giây giam" },
+	jail_hit_miss = { en = "Missed the green zone!", vi = "Trượt vùng xanh rồi!" },
 	bail_use = { en = "Use bailout (%d)", vi = "Dùng lượt bảo lãnh (%d)" },
 	bail_saved = { en = "Bail saved for your next detention", vi = "Đã lưu lượt bảo lãnh cho lần bị giam tới" },
 	bail_success = { en = "Released · +%d Rep restored", vi = "Đã thả · Hoàn %d uy tín" },
@@ -304,6 +629,7 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	score = { en = "Score", vi = "Điểm" },
 	bag_empty = { en = "Pick at least 1 item!", vi = "Hãy chọn ít nhất 1 món!" },
 	bag_full = { en = "Max %d items per suitcase!", vi = "Mỗi va-li chứa tối đa %d món!" },
+	item_locked = { en = "Requires Rank %d", vi = "Cần bậc %d" },
 	traveler_passed = { en = "%s passed customs (+%d Coins)!", vi = "%s đã qua cửa khẩu (+%d Xu)!" },
 	traveler_detained = { en = "%s was sent to detention!", vi = "%s bị đưa vào phòng giam!" },
 	traveler_compensated = { en = "%s was cleared and received %d Coins!", vi = "%s vô tội, được đền bù %d Xu!" },
@@ -327,6 +653,7 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	product_granted = { en = "Received %s", vi = "Đã nhận %s" },
 	studio_granted = { en = "[Studio test] Received %s", vi = "[Thử trong Studio] Đã nhận %s" },
 	profile_unavailable = { en = "Purchases paused. Rejoin to reload your profile.", vi = "Tạm dừng mua hàng. Hãy vào lại để tải hồ sơ." },
+	save_warning = { en = "⚠ Save sync paused! Rejoin soon to avoid losing progress.", vi = "⚠ Tạm ngừng đồng bộ lưu! Hãy vào lại sớm để tránh mất tiến độ." },
 	purchase_unavailable = { en = "Could not open checkout. Try again later.", vi = "Không mở được cửa sổ mua hàng. Hãy thử lại sau." },
 	offer_unavailable = { en = "This item is unavailable.", vi = "Món này chưa mở bán." },
 	btn_sfx_on = { en = "SFX", vi = "ÂM" },
@@ -340,10 +667,19 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	verdict_innocent = { en = "Innocent traveler cleared", vi = "Đã thả hành khách vô tội" },
 	verdict_boarding = { en = "You're through! +%d Coins", vi = "Bạn đã qua cổng! +%d Xu" },
 	verdict_jail = { en = "Detained! %d Rep", vi = "Bạn bị giữ! %d Uy tín" },
+	verdict_jail_fine = { en = "Detained! %d Rep · -%d Coins fine", vi = "Bạn bị giữ! %d Uy tín · Phạt -%d Xu" },
 	verdict_compensation = { en = "Wrong arrest. Compensation +%d Coins", vi = "Bạn bị bắt nhầm. Đền bù +%d Xu" },
+	verdict_wintrade = { en = "Anti-abuse: repeated wrong pass gives 0 Coins", vi = "Chống cày điểm: duyệt sai lặp lại nhận 0 Xu" },
 	stamp_approved = { en = "APPROVED", vi = "ĐÃ DUYỆT" },
 	stamp_detained = { en = "DETAINED!", vi = "ĐÃ BẮT GIỮ!" },
 	role_officer = { en = "OFFICER", vi = "HẢI QUAN" },
+	role_k9 = { en = "K9 SUPPORT", vi = "HỖ TRỢ K9" },
+	btn_k9_sniff = { en = "K9 SNIFF", vi = "CHÓ K9 ĐÁNH HƠI" },
+	k9_used = { en = "K9 DEPLOYED", vi = "ĐÃ DÙNG K9" },
+	k9_alert_yes = { en = "🐾 K9: Organic contraband detected!", vi = "🐾 K9: Phát hiện hàng cấm hữu cơ!" },
+	k9_alert_no = { en = "🐾 K9: No organic contraband.", vi = "🐾 K9: Không thấy hàng cấm hữu cơ." },
+	k9_assist_paid = { en = "K9 assist bonus +%d Coins!", vi = "Thưởng hỗ trợ K9 +%d Xu!" },
+	duty_wait = { en = "On deck · %s inspects", vi = "Ca trực · %s đang soi" },
 	rank_global = { en = "GLOBAL", vi = "TOÀN CẦU" },
 	rank_bot = { en = "[BOT]", vi = "[BOT]" },
 	rank_local = { en = "SERVER + BOTS", vi = "MÁY CHỦ + BOT" },
@@ -354,30 +690,51 @@ local STRINGS: { [string]: { en: string, vi: string } } = {
 	role_smuggler = { en = "SMUGGLER", vi = "BUÔN LẬU" },
 	xray_contrast = { en = "CONTRAST", vi = "TƯƠNG PHẢN" },
 	xray_auto = { en = "AUTO-FOCUS", vi = "TỰ LẤY NÉT" },
+	xray_thermal = { en = "THERMAL PRO", vi = "SOI NHIỆT PRO" },
 	xray_organic = { en = "ORGANIC", vi = "HỮU CƠ" },
 	xray_metal = { en = "METAL", vi = "KIM LOẠI" },
 	xray_danger = { en = "DANGER", vi = "NGUY HIỂM" },
+	xray_hidden = { en = "???", vi = "???" },
 	xray_soft = { en = "Soft outline?", vi = "Khối mềm?" },
 	xray_dense = { en = "Dense outline?", vi = "Khối đặc?" },
 	xray_warning = { en = "! Danger", vi = "! Nguy hiểm" },
+	interrogate_contradiction = { en = "⚠ LIE DETECTED!", vi = "⚠ PHÁT HIỆN NÓI DỐI!" },
 	interrogate_noise = { en = "Why is your bag rattling?", vi = "Sao va-li kêu vậy?" },
 	interrogate_pocket = { en = "Open the side pocket?", vi = "Mở ngăn phụ nhé?" },
+	interrogate_metal_q = { en = "Any metal inside?", vi = "Có kim loại không?" },
+	interrogate_organic_q = { en = "Any food or pets?", vi = "Có đồ ăn/thú không?" },
 	interrogate_wheels = { en = "It's just a loose wheel.", vi = "Bánh xe bị lỏng thôi ạ." },
 	interrogate_alarm = { en = "Uh… my alarm went off!", vi = "Ơ… báo thức của em kêu!" },
 	interrogate_socks = { en = "Sure. Mind the dirty socks!", vi = "Cứ mở ạ. Coi chừng vớ bẩn!" },
 	interrogate_zipper = { en = "Wait… the zipper is stuck!", vi = "Khoan… khóa kéo kẹt rồi!" },
+	interrogate_no_metal = { en = "I swear there's no metal in there!", vi = "Em thề trong đó chẳng có kim loại!" },
+	interrogate_some_metal = { en = "Maybe just a phone charger…", vi = "Chắc chỉ có cục sạc điện thoại…" },
+	interrogate_no_organic = { en = "No food or animals at all!", vi = "Không có đồ ăn hay thú nào đâu!" },
+	interrogate_snack_only = { en = "Only a tiny snack, I promise!", vi = "Chỉ chút bánh nhỏ thôi ạ!" },
 	interrogate_stammer_noise = { en = "N-no noise! I mean… what noise?", vi = "Đ-đâu có kêu! Ý em là… tiếng gì cơ?" },
 	interrogate_stammer_pocket = { en = "Th-that pocket? Try the other one!", vi = "N-ngăn đó ạ? Mở ngăn kia đi!" },
-	interrogate_no_metal = { en = "I swear there's no metal in there!", vi = "Em thề trong đó chẳng có kim loại!" },
+	interrogate_stammer_organic = { en = "Th-that clucking? It's my ringtone!", vi = "T-tiếng gà? Nhạc chuông đấy ạ!" },
 	interrogate_all_metal = { en = "It's all metal. Every last bit!", vi = "Toàn kim loại thôi, từng món một!" },
 	interrogate_wait = { en = "Waiting for a reply · %ds", vi = "Đang chờ trả lời · %d giây" },
 	interrogate_reply = { en = "Choose a reply · %ds", vi = "Chọn câu trả lời · %d giây" },
 	mood_calm = { en = "CALM", vi = "BÌNH TĨNH" },
 	mood_nervous = { en = "NERVOUS", vi = "LO LẮNG" },
 	mood_sweating = { en = "SWEATING", vi = "TOÁT MỒ HÔI" },
+	dest_standard = { en = "INT HUB", vi = "GA QUỐC TẾ" },
+	dest_rule_standard = { en = "Standard customs rules", vi = "Luật hải quan tiêu chuẩn" },
+	dest_tokyo = { en = "TOKYO EXPO", vi = "HỘI CHỢ TOKYO" },
+	dest_rule_tokyo = { en = "Robo Cat & Karaoke unlocked · Tech bust +35%", vi = "Mở Mèo Máy & Loa · Bắt đồ điện +35%" },
+	dest_tropical = { en = "ECO ISLAND", vi = "ĐẢO SINH THÁI" },
+	dest_rule_tropical = { en = "Ban organic except Clothes · Bust +40%", vi = "Cấm hữu cơ trừ Vớ · Bắt trúng +40%" },
+	dest_royal = { en = "ROYAL GALA", vi = "TIỆC HOÀNG GIA" },
+	dest_rule_royal = { en = "Dragon Egg & Gold unlocked · 1.4× stake", vi = "Mở Trứng Rồng & Vàng · Thưởng/phạt ×1.4" },
+	dest_toy = { en = "TOY FAIR", vi = "LỄ HỘI ĐỒ CHƠI" },
+	dest_rule_toy = { en = "Toys 2× clean · Real contraband +50%", vi = "Đồ chơi sạch ×2 · Bắt hàng thật +50%" },
+	tutorial_step = { en = "QUICK TIP: Slide X-Ray → Ask Traveler → Approve (Q) / Detain (E)", vi = "MẸO NHANH: Kéo X-Ray → Hỏi khách → Cho qua (Q) / Bắt giữ (E)" },
+	tutorial_skip = { en = "GOT IT", vi = "ĐÃ HIỂU" },
 	help_body = {
-		en = "1. OFFICER — Drag the slider. Green highlights organic items, orange outlines metal and red flags danger. Compare the scan with the claim, then approve or detain.\n2. Foil hides names. Look for soft or dense shapes. HD X-Ray Lv.2 or X-Ray Pro reveals names automatically.\n3. SMUGGLER — Pack up to 4 items. Bots fill empty roles. More banned items raise the risk of a bot catch.\nPC · Q approve, E detain, Tab or B shop.",
-		vi = "1. HẢI QUAN — Kéo thanh trượt. Xanh làm rõ đồ hữu cơ, cam viền kim loại, đỏ báo nguy hiểm. So với lời khai rồi cho qua hoặc bắt giữ.\n2. Chì che tên món. Tìm bóng mềm hoặc đặc. X-Ray HD cấp 2 hoặc X-Ray Pro tự hiện tên.\n3. BUÔN LẬU — Xếp tối đa 4 món. Bot thay vai trống. Càng nhiều hàng cấm, bot càng dễ bắt.\nPC · Q cho qua, E bắt giữ, Tab hoặc B mở cửa hàng.",
+		en = "1. OFFICER — Drag the slider to focus each band: Green = organic, Orange = metal, Red = danger. Out-of-focus items stay blurry until scanned!\n2. Foil hides up to 2 items — including LEGAL decoys! Upgrade HD X-Ray or use K9 Support.\n3. SMUGGLER — Pack up to 4 items. Higher ranks unlock rarer goods. Getting busted incurs a Coin fine + detention mini-game.\nPC · Q approve, E detain, B or M shop.",
+		vi = "1. HẢI QUAN — Kéo thanh trượt để lấy nét từng dải: Xanh = hữu cơ, Cam = kim loại, Đỏ = nguy hiểm. Món ngoài dải sẽ mờ!\n2. Giấy bạc chì che tối đa 2 món — kể cả đồ SẠCH làm bẫy! Nâng X-Ray HD hoặc nhờ chó K9.\n3. BUÔN LẬU — Xếp tối đa 4 món. Bậc cao mở đồ hiếm. Bị bắt sẽ bị phạt Xu + mini-game thoát giam.\nPC · Q cho qua, E bắt giữ, B hoặc M mở cửa hàng.",
 	},
 }
 
@@ -399,7 +756,7 @@ end
 return Localization
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100004">
+    <Item class="ModuleScript" referent="RBX1100005">
       <Properties><string name="Name">MonetizationConfig</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/MonetizationConfig.luau
 -- Cấu hình GamePass & DevProduct F2P cho Game 11: Airport Customs Chaos
@@ -434,7 +791,7 @@ end
 return MonetizationConfig
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100005">
+    <Item class="ModuleScript" referent="RBX1100006">
       <Properties><string name="Name">RemoteNames</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/shared/RemoteNames.luau
 -- Hợp đồng tên RemoteEvents cho Game 11: Airport Customs Chaos
@@ -444,6 +801,7 @@ local RemoteNames = {
 	SUBMIT_BAG = "SubmitBag",
 	OFFICER_DECISION = "OfficerDecision",
 	INTERROGATE = "Interrogate",
+	SPECIAL_ACTION = "SpecialAction",
 	SWITCH_ROLE = "SwitchRole",
 	ONBOARDING_ACTION = "OnboardingAction",
 	SHOP_ACTION = "ShopAction",
@@ -457,7 +815,7 @@ return RemoteNames
 ]]></ProtectedString></Properties>
     </Item>
     </Item>
-    <Item class="Script" referent="RBX1100016">
+    <Item class="Script" referent="RBX1100017">
       <Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/init.server.luau
 -- Khởi chạy Server cho Game 11: Airport Customs Chaos
@@ -496,6 +854,7 @@ end
 local submitBagRemote = makeRemote(RemoteNames.SUBMIT_BAG)
 local decisionRemote = makeRemote(RemoteNames.OFFICER_DECISION)
 local interrogateRemote = makeRemote(RemoteNames.INTERROGATE)
+local specialRemote = makeRemote(RemoteNames.SPECIAL_ACTION)
 local switchRoleRemote = makeRemote(RemoteNames.SWITCH_ROLE)
 local onboardingRemote = makeRemote(RemoteNames.ONBOARDING_ACTION)
 local shopRemote = makeRemote(RemoteNames.SHOP_ACTION)
@@ -552,6 +911,9 @@ submitBagRemote.OnServerEvent:Connect(function(player: Player, listRaw: unknown)
 	if not SecurityGuard.checkRateLimit(player, "bag", 0.4, 3) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	local clean = SecurityGuard.sanitizeBagList(listRaw)
 	if clean then
 		CustomsRoundService.handleSubmitBag(player, clean)
@@ -560,6 +922,9 @@ end)
 
 decisionRemote.OnServerEvent:Connect(function(player: Player, decisionRaw: unknown, round: unknown)
 	if not SecurityGuard.checkRateLimit(player, "verdict", 0.3, 4) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	if type(round) ~= "number" or round < 1 or round % 1 ~= 0 then
@@ -574,10 +939,13 @@ interrogateRemote.OnServerEvent:Connect(function(player: Player, action: unknown
 	if not SecurityGuard.checkRateLimit(player, "interrogate", 0.25, 4) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if action ~= "ask" and action ~= "answer" then
 		return
 	end
-	if type(choice) ~= "number" or (choice ~= 1 and choice ~= 2) then
+	if type(choice) ~= "number" or choice % 1 ~= 0 or choice < 1 or choice > 4 then
 		return
 	end
 	if type(round) ~= "number" or round < 1 or round % 1 ~= 0 then
@@ -586,8 +954,27 @@ interrogateRemote.OnServerEvent:Connect(function(player: Player, action: unknown
 	CustomsRoundService.handleInterrogation(player, action :: "ask" | "answer", choice, round)
 end)
 
+specialRemote.OnServerEvent:Connect(function(player: Player, action: unknown, arg: unknown)
+	if not SecurityGuard.checkRateLimit(player, "special", 0.35, 3) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
+	if not SecurityGuard.isSafeShortString(action, 20) then
+		return
+	end
+	if type(arg) ~= "number" or arg % 1 ~= 0 or arg < 0 then
+		return
+	end
+	CustomsRoundService.handleSpecialAction(player, action :: string, arg :: number)
+end)
+
 switchRoleRemote.OnServerEvent:Connect(function(player: Player)
 	if not SecurityGuard.checkRateLimit(player, "role", 0.4, 3) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	CustomsRoundService.handleSwitchRole(player)
@@ -598,8 +985,14 @@ onboardingRemote.OnServerEvent:Connect(function(player: Player, action: unknown,
 	if not SecurityGuard.checkRateLimit(player, "onboarding", 0, 4) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if action == "shop" and round == nil then
 		OnboardingService.record(player, "ShopOpened")
+	elseif action == "tutorial_done" and round == nil then
+		DataProfileService.markTutorialDone(player)
+		CustomsRoundService.refresh(player)
 	elseif action == "scan" and type(round) == "number" and round >= 1 and round % 1 == 0 then
 		CustomsRoundService.recordScan(player, round :: number)
 	end
@@ -626,6 +1019,13 @@ shopRemote.OnServerEvent:Connect(function(player: Player, actionRaw: unknown, ar
 			DataProfileService.unlockVip(player)
 		end
 		toastRemote:FireClient(player, DataProfileService.equipSkin(player, argRaw :: string, lang))
+	elseif act == "stamp" and SecurityGuard.isSafeShortString(argRaw, 32) then
+		toastRemote:FireClient(player, DataProfileService.equipStamp(player, argRaw :: string, lang))
+	elseif act == "sticker" and SecurityGuard.isSafeShortString(argRaw, 32) then
+		toastRemote:FireClient(player, DataProfileService.equipSticker(player, argRaw :: string, lang))
+	elseif act == "pass_claim" and type(argRaw) == "number" and argRaw % 1 == 0 then
+		local ok, rew = DataProfileService.claimSeasonTier(player, argRaw :: number, MonetizationService.hasGamepass(player, "vip_chief"))
+		toastRemote:FireClient(player, if ok then string.format(Localization.t(lang, "pass_claimed_toast"), argRaw :: number, rew) else Localization.t(lang, "pass_unavailable"))
 	elseif act == "upgrade" and SecurityGuard.isSafeShortString(argRaw, 32) then
 		local ok, msg = DataProfileService.buyUpgrade(player, argRaw :: string, lang)
 		if ok then
@@ -649,6 +1049,9 @@ monetizeRemote.OnServerEvent:Connect(function(player: Player, kindRaw: unknown, 
 	if not SecurityGuard.checkRateLimit(player, "monetize", 0.5, 3) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if SecurityGuard.isSafeShortString(kindRaw, 16) and SecurityGuard.isSafeShortString(keyRaw, 32) then
 		MonetizationService.handleRequest(player, kindRaw :: string, keyRaw :: string)
 	end
@@ -656,6 +1059,9 @@ end)
 
 langRemote.OnServerEvent:Connect(function(player: Player, langRaw: unknown)
 	if not SecurityGuard.checkRateLimit(player, "lang", 0.3, 4) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	if langRaw == "en" or langRaw == "vi" then
@@ -673,7 +1079,7 @@ game:BindToClose(function()
 	DataProfileService.saveAllActive()
 end)
 ]]></ProtectedString></Properties>
-    <Item class="ModuleScript" referent="RBX1100007">
+    <Item class="ModuleScript" referent="RBX1100008">
       <Properties><string name="Name">AchievementService</string><ProtectedString name="Source"><![CDATA[--!strict
 local BadgeService = game:GetService("BadgeService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -732,25 +1138,26 @@ end
 return AchievementService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100008">
+    <Item class="ModuleScript" referent="RBX1100009">
       <Properties><string name="Name">CustomsRoundService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/CustomsRoundService.luau
--- Lõi gameplay: Xếp đồ va-li -> Soi X-Ray băng chuyền -> Duyệt / Bắt giữ -> ApplyImpulse lên máng giam giữ
+-- Lõi gameplay: Destination Rulesets -> Lead Foil Decoy Bluffing -> Xoay ca Duty Officer + K9 Support -> Hỏi cung mâu thuẫn -> Phạt Xu & Mini-game phòng giam
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local GameTypes = require(Shared:WaitForChild("GameTypes"))
 local Localization = require(Shared:WaitForChild("Localization"))
+local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
 
 local DataProfileService = require(script.Parent:WaitForChild("DataProfileService"))
 local AchievementService = require(script.Parent:WaitForChild("AchievementService"))
 local OnboardingService = require(script.Parent:WaitForChild("OnboardingService"))
 local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
 local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
-
 local QueueVisuals = require(script.Parent:WaitForChild("QueueVisuals"))
 
 type RoleKind = GameTypes.RoleKind
@@ -758,10 +1165,12 @@ type RoundPhase = GameTypes.RoundPhase
 type XrayBagEntry = GameTypes.XrayBagEntry
 type ActiveCase = GameTypes.ActiveCase
 type StatePayload = GameTypes.StatePayload
+type DestinationId = GameTypes.DestinationId
 
 -- Dữ liệu gốc chỉ dùng trên server. Mỗi client nhận một ActiveCase riêng.
 type ServerCase = {
 	skinId: string?,
+	stickerId: string?,
 	travelerId: number,
 	travelerName: string,
 	declarationEn: string,
@@ -782,9 +1191,17 @@ local remotesRef: RemotesBundle? = nil
 local phase: RoundPhase = "INSPECTION"
 local phaseTimer: number = GameConfig.INSPECT_SEC
 local roundNumber = 1
+local activeDestination: DestinationId = "STANDARD"
+local dutyOfficerId: number? = nil
+local dutyOfficerCursor = 0
+local k9UsedThisRound: { [number]: boolean } = {}
+local k9OrganicHint: boolean? = nil
+local k9AssistUsers: { number } = {}
+local detainedUserIdThisRound: number? = nil
+local pairWrongApprovals: { [string]: number } = {}
 
 local playerRole: { [number]: RoleKind } = {}
-type Detention = { seconds: number, loss: number, root: BasePart? }
+type Detention = { seconds: number, loss: number, root: BasePart?, hits: number, lastHitAt: number }
 local detained: { [number]: Detention } = {}
 local vipActive: { [number]: boolean } = {}
 local playerRep: { [number]: number } = {}
@@ -803,19 +1220,26 @@ local currentCase: ServerCase = {
 	isBot = true,
 }
 
-
 local verdictBannerEn = "Inspect the suitcase on the X-Ray belt!"
 local verdictBannerVi = "Kiểm tra va-li trên băng chuyền X-Ray!"
 local syncAccum = 0.0
 local verdict: GameTypes.Verdict? = nil
 local personalResults: { [number]: { en: string, vi: string } } = {}
 
-local function setResult(player: Player, key: string, amount: number)
-	personalResults[player.UserId] = {
-		en = string.format(Localization.t("en", key), amount),
-		vi = string.format(Localization.t("vi", key), amount),
-	}
+local function setResult(player: Player, key: string, amount: number, extra: number?)
+	if extra ~= nil then
+		personalResults[player.UserId] = {
+			en = string.format(Localization.t("en", key), amount, extra),
+			vi = string.format(Localization.t("vi", key), amount, extra),
+		}
+	else
+		personalResults[player.UserId] = {
+			en = string.format(Localization.t("en", key), amount),
+			vi = string.format(Localization.t("vi", key), amount),
+		}
+	end
 end
+
 local tickAt = -1
 local cluckAt = -1
 local rng = Random.new()
@@ -825,11 +1249,22 @@ local nextEventRound = rng:NextInteger(GameConfig.FLIGHT_EVENT_MIN_GAP, GameConf
 local interview = GameConfig.INTERROGATION
 local questionIndex: number? = nil
 local replyKey: string? = nil
+local contradictionDetected = false
 local mood: GameTypes.TravelerMood = "CALM"
 local replyDeadline = 0
 
 local function isBanned(spec: typeof(GameConfig.ITEMS[1])): boolean
-	return spec.contraband or (flightEvent == "STRICT_ORGANIC_BAN" and spec.xrayTint == "ORGANIC")
+	if spec.contraband then
+		return true
+	end
+	if flightEvent == "STRICT_ORGANIC_BAN" and spec.xrayTint == "ORGANIC" then
+		return true
+	end
+	local dest = DestinationConfig.get(activeDestination)
+	if dest.banOrganicExceptClothes and spec.xrayTint == "ORGANIC" and spec.id ~= "clothes" then
+		return true
+	end
+	return false
 end
 
 local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
@@ -841,19 +1276,88 @@ local function findItemSpec(itemId: string): typeof(GameConfig.ITEMS[1])?
 	return nil
 end
 
-local function hasContraband(itemIds: { string }): (boolean, number, number)
+local function hasContraband(itemIds: { string }): (boolean, number, number, number)
+	local dest = DestinationConfig.get(activeDestination)
 	local bannedCount = 0
 	local value = 0
+	local penaltySum = 0
 	for _, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
-			value += spec.reward
+			local reward = spec.reward
+			if activeDestination == "TOY_FAIR" and (id == "toy_clock" or id == "plush_chicken") then
+				reward = math.floor(reward * dest.toyCleanMult)
+			end
+			value += reward
 			if isBanned(spec) then
 				bannedCount += 1
+				penaltySum += spec.penalty
 			end
 		end
 	end
-	return bannedCount > 0, value, bannedCount
+	return bannedCount > 0, value, bannedCount, math.floor(penaltySum * dest.penaltyMult)
+end
+
+local function getSmugglerFoilLevel(): number
+	if currentCase.isBot then
+		return 0
+	end
+	local trav = Players:GetPlayerByUserId(currentCase.travelerId)
+	if trav and playerRole[trav.UserId] then
+		return DataProfileService.get(trav).upgrades.foil_pro or 0
+	end
+	return 0
+end
+
+local function canOfficerPierceFoil(xrayPass: boolean, hdLevel: number): boolean
+	if xrayPass then
+		return true
+	end
+	if hdLevel < GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL then
+		return false
+	end
+	local foilLvl = getSmugglerFoilLevel()
+	return hdLevel > foilLvl
+end
+
+-- Chọn tối đa MAX_FOIL_OBSCURED món bị che khi có lead_foil (bao gồm cả đồ sạch làm mồi nhử!).
+local function pickObscuredSlots(itemIds: { string }): { [number]: boolean }
+	local obscured: { [number]: boolean } = {}
+	local foilPresent = table.find(itemIds, "lead_foil") ~= nil
+	if not foilPresent then
+		return obscured
+	end
+	local bannedSlots: { number } = {}
+	local legalSlots: { number } = {}
+	for i, id in ipairs(itemIds) do
+		if id ~= "lead_foil" then
+			local spec = findItemSpec(id)
+			if spec then
+				if isBanned(spec) then
+					table.insert(bannedSlots, i)
+				else
+					table.insert(legalSlots, i)
+				end
+			end
+		end
+	end
+	local count = 0
+	for _, slot in ipairs(bannedSlots) do
+		if count >= GameConfig.MAX_FOIL_OBSCURED then
+			break
+		end
+		obscured[slot] = true
+		count += 1
+	end
+	-- Decoy Bluffing: nếu còn slot, che thêm cả món hợp pháp để Hải Quan không thể chắc chắn 100%.
+	for _, slot in ipairs(legalSlots) do
+		if count >= GameConfig.MAX_FOIL_OBSCURED then
+			break
+		end
+		obscured[slot] = true
+		count += 1
+	end
+	return obscured
 end
 
 -- Mỗi lượt có tối đa ba bản X-Ray. Tách người xem, Hải Quan và Hải Quan xuyên chì.
@@ -864,18 +1368,12 @@ local function buildXrayEntries(itemIds: { string }, canPierceFoil: boolean, off
 	if cached then
 		return cached
 	end
-	local foilPresent = false
-	for _, id in ipairs(itemIds) do
-		if id == "lead_foil" then
-			foilPresent = true
-			break
-		end
-	end
+	local obscuredSlots = pickObscuredSlots(itemIds)
 	local entries: { XrayBagEntry } = {}
-	for _, id in ipairs(itemIds) do
+	for idx, id in ipairs(itemIds) do
 		local spec = findItemSpec(id)
 		if spec then
-			local obscure = foilPresent and isBanned(spec) and not (officer and canPierceFoil)
+			local obscure = obscuredSlots[idx] == true and not (officer and canPierceFoil)
 			-- Kim loại và vật nguy hiểm dùng chung dấu hiệu để tránh nhận ra vàng qua màu.
 			local hint: ("SOFT" | "DENSE")? = nil
 			if obscure and officer then
@@ -937,6 +1435,9 @@ local function generateBotCase(): ServerCase
 		if rng:NextNumber() < 0.45 then
 			table.insert(chosen, "lead_foil")
 		end
+	elseif #legal > 0 and rng:NextNumber() < 0.25 then
+		-- Thỉnh thoảng Bot cũng dùng chì bọc đồ sạch làm mồi nhử!
+		table.insert(chosen, "lead_foil")
 	end
 	while #chosen < 3 and #legal > 0 do
 		local index = rng:NextInteger(1, #legal)
@@ -977,13 +1478,19 @@ end
 
 local function updateBags()
 	local skins: { [number]: string } = {}
+	local stickers: { [number]: string } = {}
 	if currentCase.skinId then
 		skins[1] = currentCase.skinId
 	end
+	if currentCase.stickerId then
+		stickers[1] = currentCase.stickerId
+	end
 	for i = 1, math.min(3, #bagQueue) do
 		skins[i + 1] = bagQueue[i].skinId or GameConfig.DEFAULT_SKIN
+		stickers[i + 1] = bagQueue[i].stickerId or GameConfig.DEFAULT_STICKER
 	end
-	QueueVisuals.updateQueue(skins)
+	QueueVisuals.updateQueue(skins, stickers)
+	QueueVisuals.setTravelerLook(currentCase.travelerId)
 end
 
 local function applyVip(player: Player): boolean
@@ -1016,9 +1523,14 @@ local function release(player: Player, bail: boolean)
 	end
 	local root = rootPart(player)
 	local spawnPad = mapRef and mapRef:FindFirstChild("TerminalSpawn")
-	if root and spawnPad and spawnPad:IsA("BasePart") then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.CFrame = spawnPad.CFrame * CFrame.new(0, 3.5, 0)
+	if root then
+		pcall(function()
+			root:SetNetworkOwner(player)
+		end)
+		if spawnPad and spawnPad:IsA("BasePart") then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = spawnPad.CFrame * CFrame.new(0, 3.5, 0)
+		end
 	end
 	if bail then
 		playerRep[id] += sentence.loss
@@ -1037,9 +1549,10 @@ local function stepDetention(dt: number)
 		sentence.seconds -= dt
 		if player and sentence.seconds <= 0 then
 			release(player, false)
-		elseif player and sentence.seconds <= GameConfig.DETENTION_SEC - 0.25 then
+		elseif player and sentence.seconds <= GameConfig.DETENTION_SEC - GameConfig.JAIL_FLIGHT_SEC then
 			local root = rootPart(player)
 			if root and root ~= sentence.root then
+				root.AssemblyLinearVelocity = Vector3.zero
 				root.CFrame = CFrame.new(GameConfig.JAIL_POS)
 				root.Anchored = true
 				sentence.root = root
@@ -1049,13 +1562,37 @@ local function stepDetention(dt: number)
 end
 
 local function replySecondsLeft(): number
-	-- Tránh làm tròn lên thêm một giây do sai số cộng dồn qua nhiều frame.
 	return math.max(0, math.ceil(phaseTimer - replyDeadline - 1e-6))
+end
+
+local function checkBagContradiction(qIndex: number, choice: number): boolean
+	if choice ~= 1 then
+		return false
+	end
+	local question = interview.QUESTIONS[qIndex]
+	if not question or not question.contradictOnSafe then
+		return false
+	end
+	local kind = question.contradictOnSafe
+	for _, id in ipairs(currentCase.selectedIds) do
+		local spec = findItemSpec(id)
+		if spec then
+			if kind == "METAL" and spec.xrayTint == "METAL" then
+				return true
+			elseif kind == "ORGANIC" and spec.xrayTint == "ORGANIC" and spec.id ~= "clothes" then
+				return true
+			elseif kind == "NOISY" and (id == "tick_clock" or id == "toy_clock" or id == "chicken" or id == "plush_chicken" or id == "karaoke_speaker") then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function defaultReply()
 	if questionIndex and not replyKey then
 		replyKey = interview.QUESTIONS[questionIndex].replies[interview.DEFAULT_REPLY]
+		contradictionDetected = checkBagContradiction(questionIndex, interview.DEFAULT_REPLY)
 		mood = "SWEATING"
 	end
 end
@@ -1066,12 +1603,13 @@ local function botReply(index: number)
 	local chance = interview.BOT_CLUE_CHANCE + (if guilty then interview.CONTRABAND_BONUS else 0)
 	if rng:NextNumber() >= chance then
 		replyKey = question.replies[1]
-		mood = "CALM"
+		contradictionDetected = checkBagContradiction(index, 1)
+		mood = if contradictionDetected then "NERVOUS" else "CALM"
 	elseif rng:NextNumber() < 0.6 then
 		replyKey = question.stammer
+		contradictionDetected = guilty
 		mood = "NERVOUS"
 	else
-		-- Mâu thuẫn với hình soi nhưng không nêu tên hay ID món bị che.
 		local hasMetal = false
 		for _, id in ipairs(currentCase.selectedIds) do
 			local spec = findItemSpec(id)
@@ -1081,7 +1619,52 @@ local function botReply(index: number)
 			end
 		end
 		replyKey = if hasMetal then "interrogate_no_metal" else "interrogate_all_metal"
+		contradictionDetected = true
 		mood = "SWEATING"
+	end
+end
+
+local function officerList(): { Player }
+	local result: { Player } = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if playerRole[plr.UserId] == "OFFICER" then
+			table.insert(result, plr)
+		end
+	end
+	table.sort(result, function(a: Player, b: Player)
+		return a.UserId < b.UserId
+	end)
+	return result
+end
+
+local function hasOfficer(): boolean
+	return #officerList() > 0
+end
+
+local function pickDutyOfficer()
+	local officers = officerList()
+	if #officers == 0 then
+		dutyOfficerId = nil
+		return
+	end
+	dutyOfficerCursor = (dutyOfficerCursor % #officers) + 1
+	local chosen = officers[dutyOfficerCursor]
+	dutyOfficerId = chosen.UserId
+	-- Chỉ đưa Duty Officer về sau quầy nếu họ đang đứng gần điểm hồi sinh.
+	local root = rootPart(chosen)
+	if root then
+		local dist = (root.Position - Vector3.new(0, 3, 22)).Magnitude
+		if dist < 10 then
+			root.CFrame = CFrame.new(GameConfig.OFFICER_POS)
+		end
+	end
+end
+
+local function updateWorldBubble()
+	if questionIndex and replyKey then
+		QueueVisuals.setTravelerBubble(Localization.t("vi", replyKey), mood)
+	else
+		QueueVisuals.setTravelerBubble(currentCase.declarationVi, mood)
 	end
 end
 
@@ -1091,12 +1674,15 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 	end
 	local prof = DataProfileService.get(player)
 	local xrayPass = MonetizationService.hasGamepass(player, "xray_pro")
-	local pierce = xrayPass or (prof.upgrades.hd_xray or 0) >= GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL
+	local pierce = canOfficerPierceFoil(xrayPass, prof.upgrades.hd_xray or 0)
 	local role = playerRole[player.UserId] or "OFFICER"
 	local vip = applyVip(player)
 	local sentence = detained[player.UserId]
+	local careerScore = prof.correctCalls + prof.smuggleWins
+	local rankIndex = GameConfig.rankForScore(careerScore)
 	LeaderboardService.syncPlayer(player, prof.correctCalls, prof.smuggleWins, role, winStreak[player.UserId] or 0, vip)
 	local ownsBag = not currentCase.isBot and player.UserId == currentCase.travelerId and role == "SMUGGLER"
+	local isDuty = role == "OFFICER" and (dutyOfficerId == nil or dutyOfficerId == player.UserId)
 	local sanitizedCase: ActiveCase = {
 		travelerId = currentCase.travelerId,
 		travelerName = currentCase.travelerName,
@@ -1105,6 +1691,11 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 		xrayEntries = buildXrayEntries(currentCase.selectedIds, pierce, role == "OFFICER"),
 		selectedIds = if ownsBag then currentCase.selectedIds else nil,
 		isBot = currentCase.isBot,
+		dutyOfficerId = dutyOfficerId,
+		destinationId = activeDestination,
+		k9OrganicAlert = if role == "OFFICER" then k9OrganicHint else nil,
+		detainedUserId = detainedUserIdThisRound,
+		stickerId = currentCase.stickerId,
 	}
 	local exchange: GameTypes.Interrogation? = nil
 	if questionIndex and (role == "OFFICER" or ownsBag) then
@@ -1113,6 +1704,7 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 			replyKey = replyKey,
 			mood = mood,
 			secondsLeft = if replyKey then 0 else replySecondsLeft(),
+			contradiction = if role == "OFFICER" and xrayPass and replyKey then contradictionDetected else nil,
 		}
 	end
 	local result = personalResults[player.UserId]
@@ -1125,6 +1717,9 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 		phaseTimer = math.max(0, math.ceil(phaseTimer)),
 		roundNumber = roundNumber,
 		flightEvent = flightEvent,
+		destinationId = activeDestination,
+		k9OrganicHint = if role == "OFFICER" then k9OrganicHint else nil,
+		detainedUserId = detainedUserIdThisRound,
 		queueLength = #bagQueue,
 		queuePosition = queuePosition(player.UserId),
 		nextRole = pendingRole[player.UserId],
@@ -1133,9 +1728,22 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 			coins = prof.coins,
 			ownedSkins = prof.ownedSkins,
 			equippedSkin = prof.equippedSkin,
+			ownedStamps = prof.ownedStamps,
+			equippedStamp = prof.equippedStamp,
+			ownedStickers = prof.ownedStickers,
+			equippedSticker = prof.equippedSticker,
 			achievements = prof.achievements,
+			seasonXp = prof.seasonXp,
+			seasonClaimed = prof.seasonClaimed,
+			careerScore = careerScore,
+			rankIndex = rankIndex,
+			tutorialDone = prof.tutorialDone,
+			saveWarning = DataProfileService.hasSaveWarning(player),
+			isDutyOfficer = isDuty,
+			canK9Sniff = role == "OFFICER" and not isDuty and phase == "INSPECTION" and not k9UsedThisRound[player.UserId],
 			winStreak = winStreak[player.UserId] or 0,
 			jailSeconds = if sentence then math.ceil(sentence.seconds) else 0,
+			jailHits = if sentence then sentence.hits else 0,
 			bailCredits = prof.bailCredits,
 			role = role,
 			correctCalls = prof.correctCalls,
@@ -1209,16 +1817,37 @@ end
 
 local function awardBounty(player: Player, base: number): number
 	local multiplier = if flightEvent == "DOUBLE_BOUNTY" then 2 else 1
+	local repMult = GameConfig.reputationMultiplier(playerRep[player.UserId] or GameConfig.STARTING_REPUTATION)
+	local destMult = DestinationConfig.get(activeDestination).rewardMult
 	local pass = MonetizationService.hasGamepass(player, "double_coins")
-	return DataProfileService.addCoins(player, math.floor(base) * multiplier, pass)
+	return DataProfileService.addCoins(player, math.floor(base * repMult * destMult) * multiplier, pass)
+end
+
+local function computeOfficerCatchBonus(): number
+	local dest = DestinationConfig.get(activeDestination)
+	local bonus = 1.0
+	for _, id in ipairs(currentCase.selectedIds) do
+		local spec = findItemSpec(id)
+		if spec and isBanned(spec) then
+			if activeDestination == "TOKYO" and spec.xrayTint == "METAL" then
+				bonus = math.max(bonus, dest.electronicsBonusMult)
+			elseif activeDestination == "TROPICAL" and spec.xrayTint == "ORGANIC" then
+				bonus = math.max(bonus, dest.organicCatchBonusMult)
+			elseif activeDestination == "TOY_FAIR" and (id == "tick_clock" or id == "chicken") then
+				bonus = math.max(bonus, dest.toyRealCatchMult)
+			end
+		end
+	end
+	return bonus
 end
 
 local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	defaultReply()
-	local guilty, bagVal = hasContraband(currentCase.selectedIds)
-	-- Khóa lượt trước khi cấp thưởng để chỉ nhận một quyết định.
+	local scanTimeLeft = phaseTimer
+	local guilty, bagVal, _, penaltyFine = hasContraband(currentCase.selectedIds)
 	phase = "VERDICT"
 	phaseTimer = GameConfig.VERDICT_SEC
+	detainedUserIdThisRound = nil
 	QueueVisuals.verdict(decision)
 	local officerCorrect = (decision == "detain" and guilty) or (decision == "approve" and not guilty)
 	verdict = if not officerCorrect then "wrong" elseif decision == "detain" then "detained" else "approved"
@@ -1233,20 +1862,51 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 		setSirenColor(Color3.fromRGB(34, 197, 94), 0.25)
 	end
 
+	local winTradeBlocked = false
+	if officer and not currentCase.isBot then
+		local pairKey = tostring(officer.UserId) .. ":" .. tostring(currentCase.travelerId)
+		if decision == "approve" and guilty then
+			local count = (pairWrongApprovals[pairKey] or 0) + 1
+			pairWrongApprovals[pairKey] = count
+			if count >= GameConfig.WIN_TRADE_LIMIT then
+				winTradeBlocked = true
+			end
+		elseif officerCorrect then
+			pairWrongApprovals[pairKey] = nil
+		end
+	end
+
 	if officer then
 		winStreak[officer.UserId] = if officerCorrect then (winStreak[officer.UserId] or 0) + 1 else 0
-		local stampLvl = DataProfileService.get(officer).upgrades.fast_stamp or 0
+		local prof = DataProfileService.get(officer)
+		local stampLvl = prof.upgrades.fast_stamp or 0
+		local hdLvl = prof.upgrades.hd_xray or 0
 		local stampMult = 1.0 + stampLvl * 0.12
 		if officerCorrect then
-			local baseRew = if guilty then GameConfig.CORRECT_DETAIN_REWARD else GameConfig.CORRECT_APPROVE_REWARD
-			local rew = awardBounty(officer, baseRew * stampMult)
+			local baseRew = if guilty then GameConfig.CORRECT_DETAIN_REWARD * computeOfficerCatchBonus() else GameConfig.CORRECT_APPROVE_REWARD
+			local fastBonus = if hdLvl >= 3 and scanTimeLeft >= GameConfig.XRAY_CONTRAST.FAST_STAMP_SEC then (1 + GameConfig.XRAY_CONTRAST.FAST_STAMP_BONUS) else 1
+			local rew = awardBounty(officer, baseRew * stampMult * fastBonus)
 			DataProfileService.recordOutcome(officer, true)
+			DataProfileService.addSeasonXp(officer, 25, vipActive[officer.UserId] == true)
 			recoverRep(officer)
 			setResult(officer, if guilty then "verdict_bust" else "verdict_clear", rew)
+			-- Thưởng cho đồng đội K9 đã hỗ trợ trong lượt này.
+			for _, k9Id in ipairs(k9AssistUsers) do
+				local k9Plr = Players:GetPlayerByUserId(k9Id)
+				if k9Plr and k9Plr ~= officer then
+					local k9Gain = awardBounty(k9Plr, GameConfig.K9_ASSIST_REWARD)
+					DataProfileService.addSeasonXp(k9Plr, 15, vipActive[k9Id] == true)
+					local channels = remotesRef
+					if channels then
+						channels.toastNotify:FireClient(k9Plr, string.format(Localization.t(CustomsRoundService.getLanguage(k9Plr), "k9_assist_paid"), k9Gain))
+					end
+				end
+			end
 		else
 			local rep = playerRep[officer.UserId] or GameConfig.STARTING_REPUTATION
 			local loss = math.min(rep, GameConfig.WRONG_DETAIN_PENALTY)
 			playerRep[officer.UserId] = rep - loss
+			DataProfileService.addSeasonXp(officer, 8, vipActive[officer.UserId] == true)
 			setResult(officer, if guilty then "verdict_miss" else "verdict_mistake", -loss)
 		end
 		checkAchievements(officer, officerCorrect and guilty, table.find(currentCase.selectedIds, "lead_foil") ~= nil)
@@ -1255,31 +1915,56 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	if not currentCase.isBot then
 		local trav = Players:GetPlayerByUserId(currentCase.travelerId)
 		if trav and playerRole[trav.UserId] == "SMUGGLER" then
-			winStreak[trav.UserId] = if decision == "approve" then (winStreak[trav.UserId] or 0) + 1 else 0
-			local lugLvl = DataProfileService.get(trav).upgrades.gold_luggage or 0
+			winStreak[trav.UserId] = if decision == "approve" and not winTradeBlocked then (winStreak[trav.UserId] or 0) + 1 else 0
+			local travProf = DataProfileService.get(trav)
+			local lugLvl = travProf.upgrades.gold_luggage or 0
 			local lugMult = 1.0 + lugLvl * 0.15
 			if decision == "approve" then
-				local gain = awardBounty(trav, (bagVal + (if guilty then GameConfig.SMUGGLE_CLEAN_BONUS else 40)) * lugMult)
-				DataProfileService.recordOutcome(trav, false)
-				recoverRep(trav)
-				local root = rootPart(trav)
-				if root then
-					root.CFrame = CFrame.new(GameConfig.BOARDING_POS)
+				if winTradeBlocked then
+					setResult(trav, "verdict_wintrade", 0)
+					if remotesRef then
+						remotesRef.toastNotify:FireClient(trav, Localization.t(CustomsRoundService.getLanguage(trav), "verdict_wintrade"))
+					end
+				else
+					local gain = awardBounty(trav, (bagVal + (if guilty then GameConfig.SMUGGLE_CLEAN_BONUS else 40)) * lugMult)
+					DataProfileService.recordOutcome(trav, false)
+					DataProfileService.addSeasonXp(trav, 25, vipActive[trav.UserId] == true)
+					recoverRep(trav)
+					local root = rootPart(trav)
+					if root then
+						root.CFrame = CFrame.new(GameConfig.BOARDING_POS)
+					end
+					setResult(trav, "verdict_boarding", gain)
+					notifyAll("traveler_passed", trav.DisplayName, gain)
 				end
-				setResult(trav, "verdict_boarding", gain)
-				notifyAll("traveler_passed", trav.DisplayName, gain)
 			elseif guilty then
 				local loss = math.min(playerRep[trav.UserId], GameConfig.DETAINED_PENALTY)
 				playerRep[trav.UserId] -= loss
-				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil }
+				local fine = math.min(travProf.coins, math.floor(penaltyFine * GameConfig.CONFISCATION_FINE_RATE))
+				if fine > 0 then
+					DataProfileService.addCoins(trav, -fine, false)
+				end
+				DataProfileService.addSeasonXp(trav, 10, vipActive[trav.UserId] == true)
+				detainedUserIdThisRound = trav.UserId
+				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil, hits = 0, lastHitAt = 0 }
 				local root = rootPart(trav)
 				if root then
-					root:ApplyImpulse(GameConfig.DETAIN_SLIDE_IMPULSE * root.AssemblyMass)
+					pcall(function()
+						root:SetNetworkOwner(nil)
+					end)
+					local dtFlight = GameConfig.JAIL_FLIGHT_SEC
+					local vel = (GameConfig.JAIL_POS - root.Position) / dtFlight + Vector3.new(0, Workspace.Gravity * dtFlight / 2, 0)
+					root:ApplyImpulse((vel - root.AssemblyLinearVelocity) * root.AssemblyMass)
 				end
-				setResult(trav, "verdict_jail", -loss)
+				if fine > 0 then
+					setResult(trav, "verdict_jail_fine", -loss, fine)
+				else
+					setResult(trav, "verdict_jail", -loss)
+				end
 				notifyAll("traveler_detained", trav.DisplayName, nil)
 			else
 				local compensation = DataProfileService.addCoins(trav, 80, MonetizationService.hasGamepass(trav, "double_coins"))
+				DataProfileService.addSeasonXp(trav, 15, vipActive[trav.UserId] == true)
 				setResult(trav, "verdict_compensation", compensation)
 				notifyAll("traveler_compensated", trav.DisplayName, compensation)
 			end
@@ -1288,15 +1973,6 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 	end
 
 	syncAll()
-end
-
-local function hasOfficer(): boolean
-	for _, role in pairs(playerRole) do
-		if role == "OFFICER" then
-			return true
-		end
-	end
-	return false
 end
 
 local function startInspection()
@@ -1311,7 +1987,7 @@ local function startInspection()
 			end
 		end
 	end
-	-- Luật chỉ có hiệu lực trong vòng đang soi, không sửa cấu hình vật phẩm.
+	activeDestination = DestinationConfig.forRound(roundNumber).id
 	flightEvent = nil
 	if roundNumber == nextEventRound then
 		flightEvent = events[rng:NextInteger(1, #events)]
@@ -1319,7 +1995,13 @@ local function startInspection()
 	end
 	local rush = flightEvent == "RUSH_HOUR"
 	table.clear(scans)
+	table.clear(k9UsedThisRound)
+	table.clear(k9AssistUsers)
+	k9OrganicHint = nil
+	detainedUserIdThisRound = nil
+	contradictionDetected = false
 	currentCase = table.remove(bagQueue, 1) or generateBotCase()
+	pickDutyOfficer()
 	phase = "INSPECTION"
 	verdict = nil
 	table.clear(personalResults)
@@ -1337,6 +2019,7 @@ local function startInspection()
 	setSirenColor(Color3.fromRGB(239, 68, 68), 0.5)
 	QueueVisuals.beginInspection(roundNumber, if rush then GameConfig.RUSH_SPEED else 1)
 	updateBags()
+	updateWorldBubble()
 end
 
 function CustomsRoundService.init(mapFolder: Folder, remotes: RemotesBundle)
@@ -1349,6 +2032,9 @@ end
 function CustomsRoundService.onPlayerAdded(player: Player)
 	playerRole[player.UserId] = "OFFICER"
 	playerRep[player.UserId] = GameConfig.STARTING_REPUTATION
+	if not dutyOfficerId then
+		dutyOfficerId = player.UserId
+	end
 	AchievementService.restoreBadges(player)
 	CustomsRoundService.refresh(player)
 end
@@ -1366,8 +2052,11 @@ function CustomsRoundService.onPlayerRemoving(userId: number)
 	local wasOfficer = playerRole[userId] == "OFFICER"
 	personalResults[userId] = nil
 	playerRole[userId] = nil
+	k9UsedThisRound[userId] = nil
+	if dutyOfficerId == userId then
+		pickDutyOfficer()
+	end
 	if wasOfficer and phase == "INSPECTION" and next(playerRole) and not hasOfficer() then
-		-- AI tiếp quản đúng va-li đang soi. Các mốc đếm ngược giữ thời gian còn lại.
 		local cut = math.max(0, phaseTimer - GameConfig.AI_INSPECT_SEC)
 		phaseTimer -= cut
 		replyDeadline = math.max(0, replyDeadline - cut)
@@ -1383,6 +2072,13 @@ function CustomsRoundService.onPlayerRemoving(userId: number)
 	detained[userId] = nil
 	winStreak[userId] = nil
 	playerLang[userId] = nil
+	for key in pairs(pairWrongApprovals) do
+		local prefix = tostring(userId) .. ":"
+		local suffix = ":" .. tostring(userId)
+		if string.sub(key, 1, #prefix) == prefix or string.sub(key, -#suffix) == suffix then
+			pairWrongApprovals[key] = nil
+		end
+	end
 	syncAll()
 end
 
@@ -1416,6 +2112,22 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 	if #itemIds == 0 or #itemIds > GameConfig.MAX_BAG_ITEMS or #bagQueue >= 12 then
 		return
 	end
+	local prof = DataProfileService.get(player)
+	local rankIndex = GameConfig.rankForScore(prof.correctCalls + prof.smuggleWins)
+	for _, itemId in ipairs(itemIds) do
+		local spec = findItemSpec(itemId)
+		if not spec then
+			return
+		end
+		if not DestinationConfig.isItemUnlocked(activeDestination, rankIndex, spec) then
+			local channels = remotesRef
+			if channels then
+				local lang = CustomsRoundService.getLanguage(player)
+				channels.toastNotify:FireClient(player, string.format(Localization.t(lang, "item_locked"), spec.unlockRank))
+			end
+			return
+		end
+	end
 	local decl = chooseDeclaration(itemIds)
 	local bag: ServerCase = {
 		travelerId = id,
@@ -1423,7 +2135,8 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 		declarationEn = decl.en,
 		declarationVi = decl.vi,
 		selectedIds = table.clone(itemIds),
-		skinId = DataProfileService.get(player).equippedSkin,
+		skinId = prof.equippedSkin,
+		stickerId = prof.equippedSticker,
 		isBot = false,
 	}
 	table.insert(bagQueue, bag)
@@ -1433,13 +2146,13 @@ function CustomsRoundService.handleSubmitBag(player: Player, itemIds: { string }
 end
 
 function CustomsRoundService.handleInterrogation(player: Player, action: "ask" | "answer", choice: number, round: number)
-	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or (choice ~= 1 and choice ~= 2) then
+	local maxQ = #interview.QUESTIONS
+	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or choice < 1 or choice > maxQ then
 		return
 	end
 	local role = playerRole[player.UserId]
 	local owner = not currentCase.isBot and player.UserId == currentCase.travelerId
 	if action == "ask" then
-		-- Tất cả Hải Quan cùng xử lý một va-li. Câu hỏi đầu tiên giữ lượt.
 		if role ~= "OFFICER" or owner or questionIndex then
 			return
 		end
@@ -1450,7 +2163,6 @@ function CustomsRoundService.handleInterrogation(player: Player, action: "ask" |
 		elseif playerRole[currentCase.travelerId] ~= "SMUGGLER" then
 			defaultReply()
 		else
-			-- Dùng đồng hồ đếm ngược hiện tại, không kéo dài thời gian soi.
 			replyDeadline = math.max(0, phaseTimer - interview.REPLY_SECONDS)
 		end
 	elseif action == "answer" then
@@ -1458,12 +2170,82 @@ function CustomsRoundService.handleInterrogation(player: Player, action: "ask" |
 		if not owner or role ~= "SMUGGLER" or not index or replyKey or replySecondsLeft() == 0 then
 			return
 		end
+		if choice ~= 1 and choice ~= 2 then
+			return
+		end
 		replyKey = interview.QUESTIONS[index].replies[choice]
-		mood = if choice == 1 then "CALM" else "NERVOUS"
+		contradictionDetected = checkBagContradiction(index, choice)
+		local foilLvl = DataProfileService.get(player).upgrades.foil_pro or 0
+		if contradictionDetected then
+			mood = if foilLvl >= 3 then "NERVOUS" else "SWEATING"
+		else
+			mood = if choice == 1 then "CALM" else "NERVOUS"
+		end
 	else
 		return
 	end
+	updateWorldBubble()
 	syncAll()
+end
+
+function CustomsRoundService.handleSpecialAction(player: Player, action: string, arg: number)
+	local id = player.UserId
+	if action == "k9_sniff" then
+		if phase ~= "INSPECTION" or phaseTimer <= 0 or arg ~= roundNumber then
+			return
+		end
+		if playerRole[id] ~= "OFFICER" or dutyOfficerId == id or k9UsedThisRound[id] then
+			return
+		end
+		k9UsedThisRound[id] = true
+		table.insert(k9AssistUsers, id)
+		local foundOrganic = false
+		for _, itemId in ipairs(currentCase.selectedIds) do
+			local spec = findItemSpec(itemId)
+			if spec and isBanned(spec) and spec.xrayTint == "ORGANIC" then
+				foundOrganic = true
+				break
+			end
+		end
+		k9OrganicHint = foundOrganic
+		if remotesRef then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if playerRole[plr.UserId] == "OFFICER" then
+					local lang = CustomsRoundService.getLanguage(plr)
+					remotesRef.toastNotify:FireClient(plr, Localization.t(lang, if foundOrganic then "k9_alert_yes" else "k9_alert_no"))
+				end
+			end
+		end
+		syncAll()
+	elseif action == "jail_hit" then
+		local sentence = detained[id]
+		if not sentence or sentence.hits >= GameConfig.JAIL_MINI_MAX_HITS then
+			return
+		end
+		local now = os.clock()
+		if now - sentence.lastHitAt < 1.2 then
+			return
+		end
+		sentence.lastHitAt = now
+		sentence.hits += 1
+		local lang = CustomsRoundService.getLanguage(player)
+		if arg == 1 then
+			local reduction = math.min(sentence.seconds, GameConfig.JAIL_MINI_REDUCE_SEC)
+			sentence.seconds -= reduction
+			if sentence.seconds <= 0 then
+				release(player, false)
+			end
+			local channels = remotesRef
+			if channels then
+				channels.toastNotify:FireClient(player, string.format(Localization.t(lang, "jail_hit_ok"), math.ceil(reduction)))
+			end
+		else
+			if remotesRef then
+				remotesRef.toastNotify:FireClient(player, Localization.t(lang, "jail_hit_miss"))
+			end
+		end
+		syncPlayer(player)
+	end
 end
 
 function CustomsRoundService.recordScan(player: Player, round: number)
@@ -1474,6 +2256,14 @@ end
 
 function CustomsRoundService.handleOfficerDecision(player: Player, decision: "approve" | "detain", round: number)
 	if phase ~= "INSPECTION" or phaseTimer <= 0 or round ~= roundNumber or playerRole[player.UserId] ~= "OFFICER" then
+		return
+	end
+	if dutyOfficerId ~= nil and dutyOfficerId ~= player.UserId then
+		if remotesRef then
+			local duty = Players:GetPlayerByUserId(dutyOfficerId)
+			local name = if duty then duty.DisplayName else "Officer"
+			remotesRef.toastNotify:FireClient(player, string.format(Localization.t(CustomsRoundService.getLanguage(player), "duty_wait"), name))
+		end
 		return
 	end
 	if not currentCase.isBot and currentCase.travelerId == player.UserId then
@@ -1502,6 +2292,7 @@ function CustomsRoundService.heartbeat(dt: number)
 	local expired = phase == "INSPECTION" and questionIndex ~= nil and not replyKey and replySecondsLeft() == 0
 	if expired then
 		defaultReply()
+		updateWorldBubble()
 	end
 	if phaseTimer <= 0 then
 		if phase == "INSPECTION" then
@@ -1518,7 +2309,6 @@ function CustomsRoundService.heartbeat(dt: number)
 	syncAccum += dt
 	if expired or syncAccum >= 0.45 then
 		syncAccum = 0
-		-- Chỉ gửi nhịp âm thanh đến hạn, không gửi danh sách hay vị trí món.
 		local cue: GameTypes.InspectionCue? = nil
 		if phase == "INSPECTION" then
 			if phaseTimer <= tickAt then
@@ -1536,7 +2326,7 @@ end
 return CustomsRoundService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100009">
+    <Item class="ModuleScript" referent="RBX1100010">
       <Properties><string name="Name">DataProfileService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/DataProfileService.luau
 -- Lưu trữ DataStoreService:UpdateAsync an toàn (tự fallback RAM trong Studio)
@@ -1553,7 +2343,14 @@ export type StoredProfile = {
 	coins: number,
 	ownedSkins: { [string]: boolean },
 	equippedSkin: string,
+	ownedStamps: { [string]: boolean },
+	equippedStamp: string,
+	ownedStickers: { [string]: boolean },
+	equippedSticker: string,
 	achievements: { [string]: boolean },
+	seasonXp: number,
+	seasonClaimed: { [number]: boolean },
+	tutorialDone: boolean,
 	recentReceipts: { string },
 	onboardingSeen: { [string]: boolean },
 	onboardingSent: number,
@@ -1588,7 +2385,14 @@ local function defaultProfile(): StoredProfile
 		coins = GameConfig.STARTING_COINS,
 		ownedSkins = { [GameConfig.DEFAULT_SKIN] = true },
 		equippedSkin = GameConfig.DEFAULT_SKIN,
+		ownedStamps = { [GameConfig.DEFAULT_STAMP] = true },
+		equippedStamp = GameConfig.DEFAULT_STAMP,
+		ownedStickers = { [GameConfig.DEFAULT_STICKER] = true },
+		equippedSticker = GameConfig.DEFAULT_STICKER,
 		achievements = {},
+		seasonXp = 0,
+		seasonClaimed = {},
+		tutorialDone = false,
 		recentReceipts = {},
 		onboardingSeen = {},
 		onboardingSent = 0,
@@ -1693,7 +2497,10 @@ local function snapshot(p: StoredProfile): StoredProfile
 	snap.recentReceipts = table.clone(p.recentReceipts)
 	snap.onboardingSeen = table.clone(p.onboardingSeen)
 	snap.ownedSkins = table.clone(p.ownedSkins)
+	snap.ownedStamps = table.clone(p.ownedStamps)
+	snap.ownedStickers = table.clone(p.ownedStickers)
 	snap.achievements = table.clone(p.achievements)
+	snap.seasonClaimed = table.clone(p.seasonClaimed)
 	snap.upgrades = table.clone(p.upgrades)
 	snap.redeemedCodes = table.clone(p.redeemedCodes)
 	return snap
@@ -1744,6 +2551,42 @@ function DataProfileService.loadPlayer(player: Player): StoredProfile
 			local equipped = tbl.equippedSkin
 			if type(equipped) == "string" and p.ownedSkins[equipped] then
 				p.equippedSkin = equipped
+			end
+			if type(tbl.ownedStamps) == "table" then
+				local owned = tbl.ownedStamps :: { [string]: unknown }
+				for _, stamp in ipairs(GameConfig.STAMPS) do
+					if owned[stamp.id] == true then
+						p.ownedStamps[stamp.id] = true
+					end
+				end
+			end
+			local eqStamp = tbl.equippedStamp
+			if type(eqStamp) == "string" and p.ownedStamps[eqStamp] then
+				p.equippedStamp = eqStamp
+			end
+			if type(tbl.ownedStickers) == "table" then
+				local owned = tbl.ownedStickers :: { [string]: unknown }
+				for _, sticker in ipairs(GameConfig.STICKERS) do
+					if owned[sticker.id] == true then
+						p.ownedStickers[sticker.id] = true
+					end
+				end
+			end
+			local eqSticker = tbl.equippedSticker
+			if type(eqSticker) == "string" and p.ownedStickers[eqSticker] then
+				p.equippedSticker = eqSticker
+			end
+			p.seasonXp = readCounter(tbl.seasonXp, 0)
+			if type(tbl.seasonClaimed) == "table" then
+				for k, v in pairs(tbl.seasonClaimed :: { [unknown]: unknown }) do
+					local idx = if type(k) == "number" then k else tonumber(k)
+					if idx and idx >= 1 and idx <= #GameConfig.SEASON_PASS and idx % 1 == 0 and v == true then
+						p.seasonClaimed[idx] = true
+					end
+				end
+			end
+			if type(tbl.tutorialDone) == "boolean" then
+				p.tutorialDone = tbl.tutorialDone :: boolean
 			end
 			if type(tbl.achievements) == "table" then
 				local earned = tbl.achievements :: { [string]: unknown }
@@ -1837,6 +2680,92 @@ end
 function DataProfileService.canProcessPurchase(player: Player): boolean
 	local id = player.UserId
 	return not closing and not departing[id] and DataProfileService.isLoaded(player) and writable[id] == true
+end
+
+function DataProfileService.hasSaveWarning(player: Player): boolean
+	local id = player.UserId
+	return store ~= nil and DataProfileService.isLoaded(player) and writable[id] == false
+end
+
+function DataProfileService.markTutorialDone(player: Player)
+	local p = profiles[player.UserId]
+	if p and not p.tutorialDone then
+		p.tutorialDone = true
+		dirty[player.UserId] = true
+	end
+end
+
+function DataProfileService.addSeasonXp(player: Player, amount: number, isVip: boolean)
+	local p = DataProfileService.get(player)
+	local gain = math.max(0, math.floor(amount * (if isVip then 1.25 else 1)))
+	if gain > 0 then
+		p.seasonXp += gain
+		dirty[player.UserId] = true
+	end
+end
+
+function DataProfileService.equipStamp(player: Player, id: string, lang: Localization.Lang): string
+	local stamp = GameConfig.findStamp(id)
+	if not stamp then
+		return Localization.t(lang, "stamp_invalid")
+	end
+	local p = DataProfileService.get(player)
+	if not p.ownedStamps[id] then
+		if p.coins < stamp.price then
+			return Localization.t(lang, "insufficient_coins")
+		end
+		DataProfileService.addCoins(player, -stamp.price, false)
+		p.ownedStamps[id] = true
+	end
+	p.equippedStamp = id
+	dirty[player.UserId] = true
+	return string.format(Localization.t(lang, "stamp_applied"), if lang == "vi" then stamp.nameVi else stamp.nameEn)
+end
+
+function DataProfileService.equipSticker(player: Player, id: string, lang: Localization.Lang): string
+	local sticker = GameConfig.findSticker(id)
+	if not sticker then
+		return Localization.t(lang, "sticker_invalid")
+	end
+	local p = DataProfileService.get(player)
+	if not p.ownedStickers[id] then
+		if p.coins < sticker.price then
+			return Localization.t(lang, "insufficient_coins")
+		end
+		DataProfileService.addCoins(player, -sticker.price, false)
+		p.ownedStickers[id] = true
+	end
+	p.equippedSticker = id
+	dirty[player.UserId] = true
+	return string.format(Localization.t(lang, "sticker_applied"), if lang == "vi" then sticker.nameVi else sticker.nameEn)
+end
+
+function DataProfileService.claimSeasonTier(player: Player, tierIndex: number, isVip: boolean): (boolean, number)
+	local spec: GameConfig.SeasonTier? = nil
+	for _, entry in ipairs(GameConfig.SEASON_PASS) do
+		if entry.tier == tierIndex then
+			spec = entry
+			break
+		end
+	end
+	if not spec then
+		return false, 0
+	end
+	local p = DataProfileService.get(player)
+	if p.seasonClaimed[tierIndex] or p.seasonXp < spec.xp then
+		return false, 0
+	end
+	p.seasonClaimed[tierIndex] = true
+	local total = spec.rewardCoins + (if isVip then spec.vipExtraCoins else 0)
+	DataProfileService.addCoins(player, total, false)
+	if spec.bonusSticker then
+		p.ownedStickers[spec.bonusSticker] = true
+	end
+	if spec.bonusStamp then
+		p.ownedStamps[spec.bonusStamp] = true
+	end
+	dirty[player.UserId] = true
+	return true, total
 end
 
 function DataProfileService.saveOnboardingProgress(player: Player, sent: number)
@@ -2148,7 +3077,7 @@ end
 return DataProfileService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100010">
+    <Item class="ModuleScript" referent="RBX1100011">
       <Properties><string name="Name">LeaderboardService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Điểm do server ghi nhận. Chỉ luồng nền mới gọi dịch vụ lưu trữ.
 local DataStoreService = game:GetService("DataStoreService")
@@ -2373,7 +3302,7 @@ function LeaderboardService.syncPlayer(player: Player, calls: number, wins: numb
 	if not head or not head:IsA("BasePart") then
 		return
 	end
-	local signature = role .. "/" .. streak .. "/" .. tostring(vip)
+	local signature = role .. "/" .. streak .. "/" .. tostring(vip) .. "/" .. tostring(calls + wins)
 	local old = head:FindFirstChild("CustomsTitle")
 	if old then
 		if old:GetAttribute("Signature") == signature then
@@ -2387,17 +3316,19 @@ function LeaderboardService.syncPlayer(player: Player, calls: number, wins: numb
 	tag.Adornee = head
 	tag.MaxDistance = 65
 	tag.StudsOffsetWorldSpace = Vector3.new(0, 3.35, 0)
-	tag.Size = UDim2.fromOffset(190, 60)
+	tag.Size = UDim2.fromOffset(200, 64)
 	tag.LightInfluence = 0
 	local officer = role == "OFFICER"
-	local title = label(tag, "Role", 0, 0.34, 1, 0.32, if officer then cyan else Color3.fromRGB(253, 164, 103))
-	title.Text = bilingual(if officer then "role_officer" else "role_smuggler")
+	local rankIdx = GameConfig.rankForScore(calls + wins)
+	local rankSpec = GameConfig.RANKS[rankIdx + 1] or GameConfig.RANKS[1]
+	local title = label(tag, "Role", 0, 0.31, 1, 0.31, if officer then cyan else Color3.fromRGB(253, 164, 103))
+	title.Text = bilingual(if officer then "role_officer" else "role_smuggler") .. " · " .. rankSpec.nameEn
 	title.TextStrokeTransparency = 0.15
-	local line = label(tag, "Streak", 0, 0.69, 1, 0.28, white)
+	local line = label(tag, "Streak", 0, 0.65, 1, 0.28, white)
 	line.Text = bilingual("win_streak") .. "  " .. streak
 	line.TextStrokeTransparency = 0.15
 	if vip then
-		local badge = label(tag, "VIP", 0, 0, 1, 0.31, gold)
+		local badge = label(tag, "VIP", 0, 0, 1, 0.3, gold)
 		badge.Text = bilingual("vip_badge")
 		badge.TextStrokeTransparency = 0.1
 	end
@@ -2439,10 +3370,10 @@ end
 return LeaderboardService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100011">
+    <Item class="ModuleScript" referent="RBX1100012">
       <Properties><string name="Name">MapBuilder</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/MapBuilder.luau
--- Dựng nhà ga sân bay sáng đẹp: Hàng chờ, Cổng X-Ray Conveyor, Quầy Hải Quan, Máng Giam Giữ & Cổng Lên Máy Bay
+-- Tự động sinh từ tools/map_manifest.json (Single Source of Truth)
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2500,25 +3431,42 @@ local function makeBoard(parent: Folder, name: string, title: { titleEn: string,
 	header.Parent = face
 end
 
+local function makeDisplay(parent: Folder, name: string, guiName: string, side: Enum.NormalId, title: { titleEn: string, titleVi: string }, accent: Color3)
+	local panel = parent:FindFirstChild(name) :: Part
+	local face = (findManaged(panel, guiName, "SurfaceGui") :: SurfaceGui?) or Instance.new("SurfaceGui")
+	face.Name = guiName
+	face.Face = side
+	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	face.PixelsPerStud = 64
+	face.LightInfluence = 0
+	face.Parent = panel
+
+	local header = (findManaged(face, "Title", "TextLabel") :: TextLabel?) or Instance.new("TextLabel")
+	header.Name = "Title"
+	header.Size = UDim2.fromScale(1, 0.2)
+	header.BackgroundColor3 = accent
+	header.Font = Enum.Font.GothamBold
+	header.TextColor3 = Color3.fromRGB(9, 20, 39)
+	header.TextScaled = true
+	header.Text = title.titleEn .. "\n" .. title.titleVi
+	header.Parent = face
+end
+
 function MapBuilder.ensureMapBuilt(): Folder
 	local folder = (findManaged(Workspace, GameConfig.MAP_FOLDER_NAME, "Folder") :: Folder?) or Instance.new("Folder")
 	folder.Name = GameConfig.MAP_FOLDER_NAME
 	folder.Parent = Workspace
 
-	-- Sàn nhà ga sáng & tường kính
 	makePart(folder, "TerminalFloor", Vector3.new(84, 1, 64), Vector3.new(0, -0.5, 0), Color3.fromRGB(226, 232, 240), Enum.Material.Marble)
 	makePart(folder, "BackWall", Vector3.new(84, 18, 2), Vector3.new(0, 9, -31), Color3.fromRGB(148, 163, 184), Enum.Material.Concrete)
 	makePart(folder, "OfficerLeaderboardBoard", Vector3.new(20, 12, 0.8), Vector3.new(-16, 10.5, -29.6), Color3.fromRGB(9, 20, 39), Enum.Material.Metal)
+	makeBoard(folder, "OfficerLeaderboardBoard", { titleEn = "TOP CUSTOMS OFFICERS", titleVi = "TOP HẢI QUAN XUẤT SẮC" }, Color3.fromRGB(103, 232, 249))
 	makePart(folder, "SmugglerLeaderboardBoard", Vector3.new(20, 12, 0.8), Vector3.new(16, 10.5, -29.6), Color3.fromRGB(9, 20, 39), Enum.Material.Metal)
+	makeBoard(folder, "SmugglerLeaderboardBoard", { titleEn = "SMUGGLING KINGS", titleVi = "VUA BUÔN LẬU" }, Color3.fromRGB(251, 191, 36))
 	makePart(folder, "OfficerBoardPost", Vector3.new(2, 4.5, 0.8), Vector3.new(-16, 2.25, -29.6), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
 	makePart(folder, "SmugglerBoardPost", Vector3.new(2, 4.5, 0.8), Vector3.new(16, 2.25, -29.6), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
-	makeBoard(folder, "OfficerLeaderboardBoard", { titleEn = "TOP CUSTOMS OFFICERS", titleVi = "TOP HẢI QUAN XUẤT SẮC" }, Color3.fromRGB(103, 232, 249))
-	makeBoard(folder, "SmugglerLeaderboardBoard", { titleEn = "SMUGGLING KINGS", titleVi = "VUA BUÔN LẬU" }, Color3.fromRGB(251, 191, 36))
 	makePart(folder, "LeftWall", Vector3.new(2, 18, 64), Vector3.new(-41, 9, 0), Color3.fromRGB(186, 230, 253), Enum.Material.Glass, true, 0.45)
 	makePart(folder, "RightWall", Vector3.new(2, 18, 64), Vector3.new(41, 9, 0), Color3.fromRGB(186, 230, 253), Enum.Material.Glass, true, 0.45)
-
-	-- Băng chuyền soi X-Ray trung tâm
-	-- Viền máy soi, lối đi và khung cửa cố định. Không chặn nhân vật hay va-li.
 	makePart(folder, "ScanGlowLeft", Vector3.new(0.36, 7.8, 0.14), Vector3.new(-5.32, 5.3, -5.69), Color3.fromRGB(34, 211, 238), Enum.Material.Neon, false)
 	makePart(folder, "BeltTrimLeft", Vector3.new(21.8, 0.16, 0.12), Vector3.new(-11, 0.95, -0.44), Color3.fromRGB(251, 191, 36), Enum.Material.Neon, false)
 	makePart(folder, "EntranceLaneLeft", Vector3.new(0.32, 0.05, 22), Vector3.new(-8.4, 0.03, 15), Color3.fromRGB(21, 42, 67), Enum.Material.SmoothPlastic, false)
@@ -2547,18 +3495,34 @@ function MapBuilder.ensureMapBuilt(): Folder
 	makePart(folder, "BackWallFascia", Vector3.new(80, 1.3, 0.6), Vector3.new(0, 17.3, -29.64), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
 	makePart(folder, "BoardingLight", Vector3.new(12, 0.32, 0.14), Vector3.new(28, 9.45, -16.92), Color3.fromRGB(74, 222, 128), Enum.Material.Neon, false)
 	makePart(folder, "JailHeader", Vector3.new(14.8, 0.65, 1.35), Vector3.new(-28, 10.35, -18), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
-
 	makePart(folder, "XrayConveyor", Vector3.new(44, 1.4, 7), Vector3.new(0, 0.7, -4), Color3.fromRGB(30, 41, 59), Enum.Material.Asphalt)
 	makePart(folder, "XrayArchLeft", Vector3.new(2, 10, 1.4), Vector3.new(-6, 5, -6.5), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
 	makePart(folder, "XrayArchRight", Vector3.new(2, 10, 1.4), Vector3.new(6, 5, -6.5), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
 	makePart(folder, "XrayArchTop", Vector3.new(15, 2.5, 8), Vector3.new(0, 10.5, -4), Color3.fromRGB(51, 65, 85), Enum.Material.Metal)
 	makePart(folder, "XrayGlowScreen", Vector3.new(8.5, 6.5, 0.6), Vector3.new(0, 5.2, -4), Color3.fromRGB(56, 189, 248), Enum.Material.Neon, false, 0.55)
-
-	-- Va-li 3D chạy trên băng chuyền
+	makePart(folder, "XrayWorldScreen", Vector3.new(11, 5.2, 0.4), Vector3.new(0, 14.3, -4.2), Color3.fromRGB(9, 20, 39), Enum.Material.Metal, false)
+	makeDisplay(folder, "XrayWorldScreen", "WorldXrayDisplay", Enum.NormalId.Front, { titleEn = "LIVE X-RAY SCANNER", titleVi = "MÁY SOI X-RAY TRỰC TIẾP" }, Color3.fromRGB(56, 189, 248))
+	makePart(folder, "FlightInfoBoard", Vector3.new(11, 6.2, 0.6), Vector3.new(0, 13.5, -29.6), Color3.fromRGB(9, 20, 39), Enum.Material.Metal, false)
+	makeDisplay(folder, "FlightInfoBoard", "FlightBoard", Enum.NormalId.Back, { titleEn = "FLIGHT & CUSTOMS RULES", titleVi = "CHUYẾN BAY & LUẬT HẢI QUAN" }, Color3.fromRGB(251, 191, 36))
+	makePart(folder, "DeskMonitor", Vector3.new(2.6, 1.5, 0.3), Vector3.new(0, 4.45, 9.2), Color3.fromRGB(15, 23, 42), Enum.Material.Metal, false)
+	makePart(folder, "K9StationPad", Vector3.new(5, 0.4, 5), Vector3.new(11, 0.2, 4), Color3.fromRGB(251, 191, 36), Enum.Material.Neon, false, 0.45)
+	makePart(folder, "JailBench", Vector3.new(5, 1.2, 1.6), Vector3.new(-30, 0.6, -15), Color3.fromRGB(71, 85, 105), Enum.Material.SmoothPlastic, false)
+	makePart(folder, "StanchionLeft1", Vector3.new(0.45, 3, 0.45), Vector3.new(-8.4, 1.5, 8), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "StanchionLeft2", Vector3.new(0.45, 3, 0.45), Vector3.new(-8.4, 1.5, 16), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "StanchionRight1", Vector3.new(0.45, 3, 0.45), Vector3.new(8.4, 1.5, 8), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "StanchionRight2", Vector3.new(0.45, 3, 0.45), Vector3.new(8.4, 1.5, 16), Color3.fromRGB(21, 42, 67), Enum.Material.Metal, false)
+	makePart(folder, "CeilingBeam1", Vector3.new(80, 0.8, 1.2), Vector3.new(0, 17.6, -14), Color3.fromRGB(30, 41, 59), Enum.Material.Metal, false)
+	makePart(folder, "CeilingBeam2", Vector3.new(80, 0.8, 1.2), Vector3.new(0, 17.6, 8), Color3.fromRGB(30, 41, 59), Enum.Material.Metal, false)
 	makePart(folder, "SuitcaseProp", Vector3.new(3.4, 2.2, 1.8), Vector3.new(-5, 2.5, -4), Color3.fromRGB(245, 158, 11), Enum.Material.SmoothPlastic, false)
 	makePart(folder, "QueueBag1", Vector3.new(3.4, 2.2, 1.8), Vector3.new(-10, 2.5, -4), Color3.fromRGB(14, 165, 233), Enum.Material.SmoothPlastic, false)
 	makePart(folder, "QueueBag2", Vector3.new(3.4, 2.2, 1.8), Vector3.new(-15, 2.5, -4), Color3.fromRGB(225, 65, 110), Enum.Material.SmoothPlastic, false)
 	makePart(folder, "QueueBag3", Vector3.new(3.4, 2.2, 1.8), Vector3.new(-20, 2.5, -4), Color3.fromRGB(20, 184, 166), Enum.Material.SmoothPlastic, false)
+	makePart(folder, "OfficerDesk", Vector3.new(14, 3.5, 4), Vector3.new(0, 1.75, 10), Color3.fromRGB(30, 58, 138), Enum.Material.SmoothPlastic)
+	makePart(folder, "SirenLight", Vector3.new(2, 1.4, 2), Vector3.new(0, 12.2, -4), Color3.fromRGB(239, 68, 68), Enum.Material.Neon, false, 0.5)
+	makePart(folder, "DetainChute", Vector3.new(14, 0.6, 8), Vector3.new(-28, 0.3, -12), Color3.fromRGB(220, 38, 38), Enum.Material.Neon, false, 0.35)
+	makePart(folder, "JailGlassWall", Vector3.new(14, 10, 0.8), Vector3.new(-28, 5, -18), Color3.fromRGB(248, 113, 113), Enum.Material.Glass, true, 0.55)
+	makePart(folder, "BoardingGatePad", Vector3.new(14, 0.6, 8), Vector3.new(28, 0.3, -12), Color3.fromRGB(34, 197, 94), Enum.Material.Neon, false, 0.35)
+	makePart(folder, "BoardingArch", Vector3.new(14, 2.5, 2), Vector3.new(28, 10, -18), Color3.fromRGB(22, 163, 74), Enum.Material.Metal)
 
 	for _, name in ipairs({ "SuitcaseProp", "QueueBag1", "QueueBag2", "QueueBag3" }) do
 		local bag = folder:WaitForChild(name) :: Part
@@ -2586,17 +3550,6 @@ function MapBuilder.ensureMapBuilt(): Folder
 	makePart(npc, "LeftLeg", Vector3.new(0.77, 1.7, 0.85), Vector3.new(2.34, 0.85, 3), Color3.fromRGB(30, 41, 59), Enum.Material.SmoothPlastic, false)
 	makePart(npc, "RightLeg", Vector3.new(0.77, 1.7, 0.85), Vector3.new(3.26, 0.85, 3), Color3.fromRGB(30, 41, 59), Enum.Material.SmoothPlastic, false)
 
-	-- Quầy Hải Quan & đèn còi báo động
-	makePart(folder, "OfficerDesk", Vector3.new(14, 3.5, 4), Vector3.new(0, 1.75, 10), Color3.fromRGB(30, 58, 138), Enum.Material.SmoothPlastic)
-	makePart(folder, "SirenLight", Vector3.new(2, 1.4, 2), Vector3.new(0, 12.2, -4), Color3.fromRGB(239, 68, 68), Enum.Material.Neon, false, 0.5)
-
-	-- Máng giam giữ bên trái (JailZone) & Cổng lên máy bay bên phải (BoardingGate)
-	makePart(folder, "DetainChute", Vector3.new(14, 0.6, 8), Vector3.new(-28, 0.3, -12), Color3.fromRGB(220, 38, 38), Enum.Material.Neon, false, 0.35)
-	makePart(folder, "JailGlassWall", Vector3.new(14, 10, 0.8), Vector3.new(-28, 5, -18), Color3.fromRGB(248, 113, 113), Enum.Material.Glass, true, 0.55)
-	makePart(folder, "BoardingGatePad", Vector3.new(14, 0.6, 8), Vector3.new(28, 0.3, -12), Color3.fromRGB(34, 197, 94), Enum.Material.Neon, false, 0.35)
-	makePart(folder, "BoardingArch", Vector3.new(14, 2.5, 2), Vector3.new(28, 10, -18), Color3.fromRGB(22, 163, 74), Enum.Material.Metal)
-
-	-- Hàng chờ hành khách
 	local spawn = (findManaged(folder, "TerminalSpawn", "SpawnLocation") :: SpawnLocation?) or Instance.new("SpawnLocation")
 	spawn.Name = "TerminalSpawn"
 	spawn.Size = Vector3.new(8, 1, 8)
@@ -2622,7 +3575,7 @@ end
 return MapBuilder
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100012">
+    <Item class="ModuleScript" referent="RBX1100013">
       <Properties><string name="Name">MonetizationService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/MonetizationService.luau
 -- Quản lý GamePass/DevProduct F2P với chốt chặn LIVE assetId <= 0
@@ -2822,7 +3775,7 @@ end
 return MonetizationService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100013">
+    <Item class="ModuleScript" referent="RBX1100014">
       <Properties><string name="Name">OnboardingService</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Onboarding một lần cho mỗi người chơi. Các tên này là mã Analytics nội bộ.
 local AnalyticsService = game:GetService("AnalyticsService")
@@ -2888,9 +3841,9 @@ end
 return OnboardingService
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100014">
+    <Item class="ModuleScript" referent="RBX1100015">
       <Properties><string name="Name">QueueVisuals</string><ProtectedString name="Source"><![CDATA[--!strict
--- Một hành khách đại diện cho va-li đang soi, kể cả lượt bot.
+-- Một hành khách đại diện cho va-li đang soi, kể cả lượt bot, kèm bong bóng lời khai & sticker va-li.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Workspace = game:GetService("Workspace")
@@ -2901,15 +3854,27 @@ local limbs: { Limb } = {}
 local bags: { BasePart } = {}
 local colors: { Color3 } = {}
 local torso: BasePart
+local head: BasePart? = nil
+local bubbleLabel: TextLabel? = nil
+local bubbleGui: BillboardGui? = nil
 local start: Vector3
 local gate: Vector3
 local chute: Vector3
 local boarding: Vector3
 
+local OUTFIT_COLORS = {
+	Color3.fromRGB(14, 116, 144),
+	Color3.fromRGB(126, 34, 206),
+	Color3.fromRGB(190, 24, 93),
+	Color3.fromRGB(21, 128, 61),
+	Color3.fromRGB(180, 83, 9),
+	Color3.fromRGB(29, 78, 216),
+}
+
 local scan = 0
 local exitTime = 0
 local decision: ("approve" | "detain")? = nil
-local flightTime = 0.62
+local flightTime = GameConfig.JAIL_FLIGHT_SEC
 local moveSpeed = 1
 local airborne = false
 local finished = false
@@ -2938,6 +3903,56 @@ local function moveBags(progress: number, outgoing: number)
 	end
 end
 
+local function ensureBubble(npcHead: BasePart)
+	local existing = npcHead:FindFirstChild("SpeechBubble")
+	if existing and existing:IsA("BillboardGui") then
+		bubbleGui = existing
+		local lbl = existing:FindFirstChild("Text")
+		if lbl and lbl:IsA("TextLabel") then
+			bubbleLabel = lbl
+		end
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "SpeechBubble"
+	gui.Adornee = npcHead
+	gui.Size = UDim2.fromOffset(220, 56)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
+	gui.MaxDistance = 60
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	gui.Parent = npcHead
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(9, 20, 39)
+	bg.BackgroundTransparency = 0.12
+	bg.BorderSizePixel = 0
+	bg.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = bg
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(56, 189, 248)
+	stroke.Thickness = 1.5
+	stroke.Parent = bg
+
+	local txt = Instance.new("TextLabel")
+	txt.Name = "Text"
+	txt.Size = UDim2.new(1, -12, 1, -8)
+	txt.Position = UDim2.fromOffset(6, 4)
+	txt.BackgroundTransparency = 1
+	txt.Font = Enum.Font.GothamBold
+	txt.TextColor3 = Color3.fromRGB(241, 245, 249)
+	txt.TextScaled = true
+	txt.TextWrapped = true
+	txt.Text = ""
+	txt.Parent = bg
+
+	bubbleGui = gui
+	bubbleLabel = txt
+end
+
 function QueueVisuals.init(folder: Folder)
 	wall = folder:WaitForChild("JailGlassWall") :: BasePart
 	closed = wall.CFrame
@@ -2957,6 +3972,11 @@ function QueueVisuals.init(folder: Folder)
 	end
 	local npc = folder:WaitForChild("PassengerNPC")
 	torso = npc:WaitForChild("Torso") :: BasePart
+	local foundHead = npc:FindFirstChild("Head")
+	if foundHead and foundHead:IsA("BasePart") then
+		head = foundHead
+		ensureBubble(foundHead)
+	end
 	start = torso.Position
 	gate = Vector3.new(start.X, start.Y, -10)
 	local pad = folder:WaitForChild("BoardingGatePad") :: BasePart
@@ -2982,6 +4002,24 @@ function QueueVisuals.init(folder: Folder)
 			end
 		end
 	end
+end
+
+function QueueVisuals.setTravelerBubble(text: string, mood: string?)
+	local gui, label = bubbleGui, bubbleLabel
+	if not gui or not label then
+		return
+	end
+	local prefix = if mood == "SWEATING" then "💦 " elseif mood == "NERVOUS" then "💧 " else ""
+	label.Text = prefix .. text
+	gui.Enabled = text ~= ""
+end
+
+function QueueVisuals.setTravelerLook(travelerId: number)
+	if not torso then
+		return
+	end
+	local idx = (math.abs(travelerId) % #OUTFIT_COLORS) + 1
+	torso.Color = OUTFIT_COLORS[idx]
 end
 
 -- Các chi tiết luôn đi cùng va-li, tái sử dụng khi đổi mẫu hoặc chuyển hàng.
@@ -3019,7 +4057,7 @@ local function chickenFace(bag: BasePart, show: boolean)
 	end
 end
 
-function QueueVisuals.updateQueue(skins: { [number]: string })
+function QueueVisuals.updateQueue(skins: { [number]: string }, stickers: { [number]: string }?)
 	for i, bag in ipairs(bags) do
 		local skin = GameConfig.findSkin(skins[i] or GameConfig.DEFAULT_SKIN) or GameConfig.SKINS[1]
 		local color = colors[(colorOffset + i - 1) % #colors + 1]
@@ -3032,6 +4070,13 @@ function QueueVisuals.updateQueue(skins: { [number]: string })
 			local trim = bag:WaitForChild(label) :: BasePart
 			trim.Color = skin.trim
 			trim.Material = if skin.id == "cyber_neon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+		local ticket = bag:FindFirstChild("Ticket")
+		if ticket and ticket:IsA("BasePart") then
+			local stickerId = if stickers then stickers[i] else nil
+			local sticker = if stickerId then GameConfig.findSticker(stickerId) else nil
+			ticket.Color = if sticker then sticker.color else Color3.fromRGB(254, 249, 195)
+			ticket.Material = if sticker and sticker.id == "neon_paw" then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 		chickenFace(bag, skin.id == "chicken_plush")
 	end
@@ -3106,10 +4151,15 @@ function QueueVisuals.step(dt: number)
 	end
 end
 
+-- Chỉ dùng khi debug hoặc kiểm tra phụ thuộc head
+function QueueVisuals.hasBubble(): boolean
+	return head ~= nil and bubbleGui ~= nil
+end
+
 return QueueVisuals
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100015">
+    <Item class="ModuleScript" referent="RBX1100016">
       <Properties><string name="Name">SecurityGuard</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/server/SecurityGuard.luau
 -- Chống Exploit, NaN, rate-limit sliding window 1s và validate danh sách vật phẩm va-li
@@ -3210,7 +4260,7 @@ return SecurityGuard
 ]]></ProtectedString></Properties>
     </Item>
     </Item>
-    <Item class="LocalScript" referent="RBX1100019">
+    <Item class="LocalScript" referent="RBX1100022">
       <Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/init.client.luau
 -- Điểm khởi chạy Client cho Game 11: Airport Customs Chaos
@@ -3229,6 +4279,7 @@ HudController.init({
 	submitBag = wr(RemoteNames.SUBMIT_BAG),
 	officerDecision = wr(RemoteNames.OFFICER_DECISION),
 	interrogate = wr(RemoteNames.INTERROGATE),
+	specialAction = wr(RemoteNames.SPECIAL_ACTION),
 	switchRole = wr(RemoteNames.SWITCH_ROLE),
 	onboardingAction = wr(RemoteNames.ONBOARDING_ACTION),
 	shopAction = wr(RemoteNames.SHOP_ACTION),
@@ -3238,7 +4289,7 @@ HudController.init({
 	toastNotify = wr(RemoteNames.TOAST_NOTIFY),
 })
 ]]></ProtectedString></Properties>
-    <Item class="ModuleScript" referent="RBX1100017">
+    <Item class="ModuleScript" referent="RBX1100018">
       <Properties><string name="Name">EffectsAndAudioController</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/EffectsAndAudioController.luau
 -- SFX tổng hợp & cờ giảm chuyển động cho Game 11: Airport Customs Chaos
@@ -3364,14 +4415,33 @@ function EffectsAndAudioController.isSfxEnabled(): boolean
 end
 
 function EffectsAndAudioController.playApproveStamp()
-	tone(BASS, 1.18, 0.32, 0)
-	tone(SNAP, 0.82, 0.30, 0.045)
+	tone(BASS, 1.18, 0.34, 0)
+	tone(SNAP, 0.82, 0.32, 0.04)
+	tone(PING, 1.62, 0.14, 0.1)
 end
 
 function EffectsAndAudioController.playDetainSiren()
 	for i = 0, 3 do
-		tone(PING, if i % 2 == 0 then 1.26 else 0.82, 0.22, i * 0.16)
+		tone(PING, if i % 2 == 0 then 1.26 else 0.82, 0.24, i * 0.16)
 	end
+	tone(BASS, 0.68, 0.24, 0.02)
+end
+
+function EffectsAndAudioController.playPaChime()
+	tone(PING, 1.18, 0.16, 0)
+	tone(PING, 0.94, 0.15, 0.26)
+end
+
+function EffectsAndAudioController.playK9Bark()
+	tone(BASS, 1.65, 0.26, 0)
+	tone(SNAP, 1.4, 0.18, 0.06)
+	tone(BASS, 1.5, 0.22, 0.18)
+end
+
+function EffectsAndAudioController.playContrabandPop()
+	tone(SNAP, 1.85, 0.28, 0)
+	tone(BUTTON, 1.55, 0.2, 0.05)
+	tone(PING, 1.9, 0.18, 0.12)
 end
 
 function EffectsAndAudioController.playBagScan()
@@ -3569,7 +4639,7 @@ end
 return EffectsAndAudioController
 ]]></ProtectedString></Properties>
     </Item>
-    <Item class="ModuleScript" referent="RBX1100018">
+    <Item class="ModuleScript" referent="RBX1100019">
       <Properties><string name="Name">HudController</string><ProtectedString name="Source"><![CDATA[--!strict
 -- src/client/HudController.luau
 -- Giao diện PC & Mobile (<=392px), chống mất click khi StateSync, có Help Modal & Shop song ngữ đầy đủ
@@ -3578,16 +4648,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local GameTypes = require(Shared:WaitForChild("GameTypes"))
 local Localization = require(Shared:WaitForChild("Localization"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 
 local EffectsAndAudioController = require(script.Parent:WaitForChild("EffectsAndAudioController"))
+local XrayVisualizer = require(script.Parent:WaitForChild("XrayVisualizer"))
+local WorldSpectacleController = require(script.Parent:WaitForChild("WorldSpectacleController"))
 
 type StatePayload = GameTypes.StatePayload
 type Lang = Localization.Lang
@@ -3595,6 +4667,7 @@ type Lang = Localization.Lang
 export type ClientRemotes = {
 	submitBag: RemoteEvent,
 	interrogate: RemoteEvent,
+	specialAction: RemoteEvent,
 	officerDecision: RemoteEvent,
 	switchRole: RemoteEvent,
 	onboardingAction: RemoteEvent,
@@ -3707,13 +4780,14 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 	countdown.ZIndex = popup.ZIndex + 1
 	prompt.ZIndex = popup.ZIndex + 1
 	local asks: { TextButton } = {}
+	local askIndices: { number } = { 1, 2 }
 	local replies: { TextButton } = {}
 	for i = 1, 2 do
 		local ask = mkBtn(bar, "Ask" .. i, "", UDim2.new(0.37, -5, 0, 38), UDim2.new(0.26 + (i - 1) * 0.37, 0, 0, 3), Color3.fromRGB(30, 64, 125))
 		ask.TextWrapped = true
 		ask.MouseButton1Click:Connect(function()
 			if bar.Visible and ask.Visible and not menuOpen() then
-				remote:FireServer("ask", i, round)
+				remote:FireServer("ask", askIndices[i], round)
 			end
 		end)
 		asks[i] = ask
@@ -3732,6 +4806,9 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 
 	return function(st: StatePayload, lang: Lang)
 		round = st.roundNumber
+		local qOffset = ((round - 1) % 2) * 2
+		askIndices[1] = math.min(#questions, qOffset + 1)
+		askIndices[2] = math.min(#questions, qOffset + 2)
 		local exchange = st.interrogation
 		local officer = st.playerData.role == "OFFICER"
 		local inspecting = st.phase == "INSPECTION"
@@ -3753,16 +4830,19 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 		end
 		for i, ask in ipairs(asks) do
 			ask.Visible = canAsk
-			ask.Text = Localization.t(lang, questions[i].prompt)
+			ask.Text = Localization.t(lang, questions[askIndices[i]].prompt)
 		end
 		dialogue.Visible = exchange ~= nil
 		if not exchange then
 			return
 		end
-		local question = questions[exchange.question]
+		local question = questions[exchange.question] or questions[1]
 		local line = Localization.t(lang, question.prompt)
 		local reply = exchange.replyKey
 		local response = if reply then Localization.t(lang, reply) else string.format(Localization.t(lang, "interrogate_wait"), exchange.secondsLeft)
+		if exchange.contradiction then
+			response ..= "  " .. Localization.t(lang, "interrogate_contradiction")
+		end
 		dialogue.Text = line .. "\n" .. response
 		if popup.Visible then
 			prompt.Text = line
@@ -3816,9 +4896,41 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 	selectPage(1)
 
 	local skins: { TextButton } = {}
+	local stamps: { TextButton } = {}
+	local stickers: { TextButton } = {}
 	local badges: { TextLabel } = {}
+	local passButtons: { TextButton } = {}
+	local passXpLabel = Instance.new("TextLabel")
+	passXpLabel.Name = "PassXpLine"
+	passXpLabel.LayoutOrder = 100
+	passXpLabel.Size = UDim2.new(1, -10, 0, 28)
+	passXpLabel.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	passXpLabel.TextColor3 = Color3.fromRGB(250, 204, 21)
+	passXpLabel.Font = Enum.Font.GothamBold
+	passXpLabel.TextScaled = true
+	passXpLabel.Text = ""
+	passXpLabel.Parent = pages[3]
+	addTextLimit(passXpLabel, 10, 14)
+	addCorner(passXpLabel, 6)
+
+	local function makeSectionHeader(parent: ScrollingFrame, order: number): TextLabel
+		local lbl = Instance.new("TextLabel")
+		lbl.LayoutOrder = order
+		lbl.Size = UDim2.new(1, -10, 0, 24)
+		lbl.BackgroundColor3 = Color3.fromRGB(14, 102, 126)
+		lbl.TextColor3 = Color3.fromRGB(248, 250, 252)
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextScaled = true
+		lbl.Text = ""
+		lbl.Parent = parent
+		addTextLimit(lbl, 9, 13)
+		addCorner(lbl, 6)
+		return lbl
+	end
+
+	local hdrSkins = makeSectionHeader(pages[2], 0)
 	for i, spec in ipairs(GameConfig.SKINS) do
-		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 52), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 48), UDim2.new(), Color3.fromRGB(30, 41, 59))
 		button.TextWrapped = true
 		button.LayoutOrder = i
 		local sample = Instance.new("Frame")
@@ -3835,25 +4947,81 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 		end)
 		skins[i] = button
 	end
+	local hdrStamps = makeSectionHeader(pages[2], 20)
+	for i, spec in ipairs(GameConfig.STAMPS) do
+		local button = mkBtn(pages[2], "Stamp_" .. spec.id, "", UDim2.new(1, -10, 0, 42), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		button.TextWrapped = true
+		button.LayoutOrder = 20 + i
+		local sample = Instance.new("Frame")
+		sample.Size = UDim2.new(0, 8, 1, -12)
+		sample.Position = UDim2.fromOffset(5, 6)
+		sample.BackgroundColor3 = spec.detainColor
+		sample.Parent = button
+		addCorner(sample, 4)
+		button.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[2].Visible then
+				remote:FireServer("stamp", spec.id)
+			end
+		end)
+		stamps[i] = button
+	end
+	local hdrStickers = makeSectionHeader(pages[2], 40)
+	for i, spec in ipairs(GameConfig.STICKERS) do
+		local button = mkBtn(pages[2], "Sticker_" .. spec.id, "", UDim2.new(1, -10, 0, 42), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		button.TextWrapped = true
+		button.LayoutOrder = 40 + i
+		local sample = Instance.new("Frame")
+		sample.Size = UDim2.new(0, 8, 1, -12)
+		sample.Position = UDim2.fromOffset(5, 6)
+		sample.BackgroundColor3 = spec.color
+		sample.Parent = button
+		addCorner(sample, 4)
+		button.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[2].Visible then
+				remote:FireServer("sticker", spec.id)
+			end
+		end)
+		stickers[i] = button
+	end
+
+	local hdrBadges = makeSectionHeader(pages[3], 0)
 	for i, spec in ipairs(GameConfig.ACHIEVEMENTS) do
 		local label = Instance.new("TextLabel")
 		label.Name = "Achievement_" .. spec.id
 		label.LayoutOrder = i
-		label.Size = UDim2.new(1, -10, 0, 48)
+		label.Size = UDim2.new(1, -10, 0, 44)
 		label.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
 		label.TextWrapped = true
 		label.TextScaled = true
 		label.Font = Enum.Font.GothamBold
 		label.Parent = pages[3]
-		addTextLimit(label, 10, 14)
+		addTextLimit(label, 10, 13)
 		addCorner(label, 8)
 		badges[i] = label
+	end
+	local hdrPass = makeSectionHeader(pages[3], 99)
+	for i, spec in ipairs(GameConfig.SEASON_PASS) do
+		local tierIdx = spec.tier
+		local btn = mkBtn(pages[3], "PassTier_" .. tierIdx, "", UDim2.new(1, -10, 0, 40), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		btn.LayoutOrder = 100 + i
+		btn.TextWrapped = true
+		btn.MouseButton1Click:Connect(function()
+			if shop.Visible and pages[3].Visible then
+				remote:FireServer("pass_claim", tierIdx)
+			end
+		end)
+		passButtons[i] = btn
 	end
 
 	return function(lang: Lang, data: GameTypes.PlayerSnapshot?)
 		for i, key in ipairs(keys) do
 			tabs[i].Text = Localization.t(lang, key)
 		end
+		hdrSkins.Text = Localization.t(lang, "style_skins")
+		hdrStamps.Text = Localization.t(lang, "style_stamps")
+		hdrStickers.Text = Localization.t(lang, "style_stickers")
+		hdrBadges.Text = Localization.t(lang, "goal_badges")
+		hdrPass.Text = Localization.t(lang, "goal_pass")
 		if not data then
 			return
 		end
@@ -3866,6 +5034,26 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 				else string.format(Localization.t(lang, "skin_price"), spec.price)
 			skins[i].Text = name .. "\n" .. action
 			skins[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
+		end
+		for i, spec in ipairs(GameConfig.STAMPS) do
+			local equipped = data.equippedStamp == spec.id
+			local owned = data.ownedStamps[spec.id]
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local action = if equipped then Localization.t(lang, "skin_active")
+				elseif owned then Localization.t(lang, "skin_equip")
+				else string.format(Localization.t(lang, "skin_price"), spec.price)
+			stamps[i].Text = name .. " · " .. action
+			stamps[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
+		end
+		for i, spec in ipairs(GameConfig.STICKERS) do
+			local equipped = data.equippedSticker == spec.id
+			local owned = data.ownedStickers[spec.id]
+			local name = if lang == "vi" then spec.nameVi else spec.nameEn
+			local action = if equipped then Localization.t(lang, "skin_active")
+				elseif owned then Localization.t(lang, "skin_equip")
+				else string.format(Localization.t(lang, "skin_price"), spec.price)
+			stickers[i].Text = spec.mark .. " " .. name .. " · " .. action
+			stickers[i].BackgroundColor3 = if equipped then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(30, 41, 59)
 		end
 		local progress: { [string]: number } = {
 			sharp_eye = data.correctCalls, master_thief = data.smuggleWins,
@@ -3880,6 +5068,22 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 			badges[i].TextColor3 = if done then Color3.fromRGB(253, 224, 71) else Color3.fromRGB(241, 245, 249)
 			badges[i].Text = if done then string.format(Localization.t(lang, "achievement_done"), name)
 				else string.format(Localization.t(lang, "achievement_goal"), name, progress[spec.id] or 0, spec.goal, spec.reward)
+		end
+		passXpLabel.Text = string.format(Localization.t(lang, "pass_xp_line"), data.seasonXp)
+		for i, spec in ipairs(GameConfig.SEASON_PASS) do
+			local claimed = data.seasonClaimed[spec.tier] == true
+			local ready = not claimed and data.seasonXp >= spec.xp
+			local total = spec.rewardCoins + (if data.vipPass then spec.vipExtraCoins else 0)
+			if claimed then
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_claimed"), spec.tier)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(21, 115, 65)
+			elseif ready then
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_claim"), spec.tier, total)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(146, 64, 14)
+			else
+				passButtons[i].Text = string.format(Localization.t(lang, "pass_tier_label"), spec.tier, spec.xp, total)
+				passButtons[i].BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+			end
 		end
 	end
 end
@@ -3993,11 +5197,11 @@ function HudController.init(remotes: ClientRemotes)
 		toast.Visible = msg ~= nil
 		if msg and gui.Parent then
 			toast.Text = msg
-			task.delay(2.3, nextToast)
+			task.delay(if #notices >= 1 then 1.5 else 2.2, nextToast)
 		end
 	end
 	local function showToast(msg: string)
-		if #notices < 8 then
+		if #notices < 4 then
 			table.insert(notices, msg)
 		end
 		if not toast.Visible then
@@ -4156,16 +5360,118 @@ function HudController.init(remotes: ClientRemotes)
 	local actionSize = UDim2.new(0.5, -16, 0, 50)
 	local btnApprove = mkBtn(deck, "ApproveBtn", Localization.t(lang, "btn_approve"), actionSize, UDim2.new(0, 8, 1, -58), Color3.fromRGB(21, 115, 65), true)
 	local btnDetain = mkBtn(deck, "DetainBtn", Localization.t(lang, "btn_detain"), actionSize, UDim2.new(0.5, 8, 1, -58), Color3.fromRGB(185, 28, 28), true)
+	local btnK9 = mkBtn(deck, "K9SniffBtn", Localization.t(lang, "btn_k9_sniff"), UDim2.new(1, -16, 0, 50), UDim2.new(0, 8, 1, -58), Color3.fromRGB(14, 102, 126), true)
 	local btnSendBag = mkBtn(deck, "SendBagBtn", Localization.t(lang, "btn_submit"), UDim2.new(1, -16, 0, 50), UDim2.new(0, 8, 1, -58), Color3.fromRGB(146, 64, 14), true)
 	btnApprove.Visible = false
 	btnDetain.Visible = false
+	btnK9.Visible = false
 	btnSendBag.Visible = false
+
+	-- Thanh mini-game thoát giam (timing bar chạy qua vùng xanh)
+	local jailBar = Instance.new("Frame")
+	jailBar.Name = "JailTimingBar"
+	jailBar.Size = UDim2.new(1, -16, 0, 26)
+	jailBar.Position = UDim2.new(0, 8, 0, 124)
+	jailBar.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	jailBar.Visible = false
+	jailBar.Parent = deck
+	addCorner(jailBar, 6)
+	addStroke(jailBar, Color3.fromRGB(248, 113, 113), 1)
+	local jailZone = Instance.new("Frame")
+	jailZone.Size = UDim2.new(0.28, 0, 1, -4)
+	jailZone.Position = UDim2.new(0.36, 0, 0, 2)
+	jailZone.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
+	jailZone.BorderSizePixel = 0
+	jailZone.Parent = jailBar
+	addCorner(jailZone, 4)
+	local jailCursor = Instance.new("Frame")
+	jailCursor.Size = UDim2.new(0, 8, 1, 2)
+	jailCursor.AnchorPoint = Vector2.new(0.5, 0.5)
+	jailCursor.Position = UDim2.fromScale(0.5, 0.5)
+	jailCursor.BackgroundColor3 = Color3.fromRGB(254, 240, 138)
+	jailCursor.BorderSizePixel = 0
+	jailCursor.Parent = jailBar
+	local jailHitBtn = mkBtn(deck, "JailBreakBtn", "", UDim2.new(1, -16, 0, 36), UDim2.new(0, 8, 0, 84), Color3.fromRGB(21, 115, 65))
+	jailHitBtn.Visible = false
+	local jailCursorPos = 0.5
+	local jailCursorDir = 1
+	local jailAnimConn = RunService.PreRender:Connect(function(dt: number)
+		if not jailBar.Visible then
+			return
+		end
+		jailCursorPos += dt * 1.15 * jailCursorDir
+		if jailCursorPos >= 0.96 then
+			jailCursorPos = 0.96
+			jailCursorDir = -1
+		elseif jailCursorPos <= 0.04 then
+			jailCursorPos = 0.04
+			jailCursorDir = 1
+		end
+		jailCursor.Position = UDim2.fromScale(jailCursorPos, 0.5)
+	end)
+	gui.Destroying:Connect(function()
+		jailAnimConn:Disconnect()
+	end)
+
+	-- Thanh hướng dẫn nhanh 1 lượt đầu cho người mới
+	local tutBar = Instance.new("Frame")
+	tutBar.Name = "TutorialBanner"
+	tutBar.AnchorPoint = Vector2.new(0.5, 0)
+	tutBar.Size = UDim2.new(0.95, 0, 0, 30)
+	tutBar.Position = UDim2.new(0.5, 0, 0, 118)
+	tutBar.BackgroundColor3 = Color3.fromRGB(14, 102, 126)
+	tutBar.Visible = false
+	tutBar.Parent = gui
+	addCorner(tutBar, 8)
+	local tutMax = Instance.new("UISizeConstraint")
+	tutMax.MaxSize = Vector2.new(580, 32)
+	tutMax.Parent = tutBar
+	local tutText = Instance.new("TextLabel")
+	tutText.Size = UDim2.new(1, -86, 1, -4)
+	tutText.Position = UDim2.fromOffset(8, 2)
+	tutText.BackgroundTransparency = 1
+	tutText.TextColor3 = Color3.fromRGB(248, 250, 252)
+	tutText.Font = Enum.Font.GothamBold
+	tutText.TextScaled = true
+	tutText.TextWrapped = true
+	tutText.Text = Localization.t(lang, "tutorial_step")
+	tutText.Parent = tutBar
+	addTextLimit(tutText, 8, 12)
+	local tutSkip = mkBtn(tutBar, "TutorialSkip", Localization.t(lang, "tutorial_skip"), UDim2.new(0, 72, 1, -6), UDim2.new(1, -76, 0, 3), Color3.fromRGB(21, 115, 65))
+	tutSkip.MouseButton1Click:Connect(function()
+		tutBar.Visible = false
+		remotes.onboardingAction:FireServer("tutorial_done")
+	end)
+
+	-- Nhãn cảnh báo mất đồng bộ lưu DataStore
+	local saveBanner = Instance.new("TextLabel")
+	saveBanner.Name = "SaveWarningBanner"
+	saveBanner.AnchorPoint = Vector2.new(0.5, 0)
+	saveBanner.Size = UDim2.new(0.95, 0, 0, 26)
+	saveBanner.Position = UDim2.new(0.5, 0, 0, 152)
+	saveBanner.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+	saveBanner.TextColor3 = Color3.fromRGB(254, 240, 138)
+	saveBanner.Font = Enum.Font.GothamBlack
+	saveBanner.TextScaled = true
+	saveBanner.Visible = false
+	saveBanner.Text = Localization.t(lang, "save_warning")
+	saveBanner.Parent = gui
+	addCorner(saveBanner, 6)
+	addTextLimit(saveBanner, 9, 12)
 
 	local packLocked = false
 	local jailed = false
+	local decidedRound = -1
 	local bailOffer = MonetizationConfig.DEV_PRODUCTS.bail_out
 	local showBail = bailOffer.assetId > 0 or MonetizationConfig.canUseStudioFreeTest()
-	local selectedPack: { string } = { "clothes", "chicken" }
+	local selectedPack: { string } = { "clothes", "laptop" }
+
+	jailHitBtn.MouseButton1Click:Connect(function()
+		if jailed and jailBar.Visible and not gameplayBlocked() then
+			local hitGreen = jailCursorPos >= 0.36 and jailCursorPos <= 0.64
+			remotes.specialAction:FireServer("jail_hit", if hitGreen then 1 else 0)
+		end
+	end)
 
 	btnSendBag.MouseButton1Click:Connect(function()
 		if gameplayBlocked() then
@@ -4396,8 +5702,10 @@ function HudController.init(remotes: ClientRemotes)
 	stampText.ZIndex = 9
 	stampText.Parent = stamp
 
-	local function labelStamp(detained: boolean)
-		border.Color = if detained then Color3.fromRGB(255, 97, 87) else Color3.fromRGB(74, 252, 156)
+	local function labelStamp(detained: boolean, stampId: string?)
+		local style = GameConfig.findStamp(stampId or GameConfig.DEFAULT_STAMP) or GameConfig.STAMPS[1]
+		stamp.BackgroundColor3 = style.bgColor
+		border.Color = if detained then style.detainColor else style.approveColor
 		stampText.TextColor3 = border.Color
 		stampText.Text = if detained then Localization.t(lang, "stamp_detained") else Localization.t(lang, "stamp_approved")
 	end
@@ -4406,6 +5714,8 @@ function HudController.init(remotes: ClientRemotes)
 	local config = GameConfig.XRAY_CONTRAST
 	local percent = config.DEFAULT
 	local autoFocus = false
+	local hdLensLevel = 0
+	local isXrayPro = false
 	local pointer: InputObject? = nil
 	local cards: { { entry: GameTypes.XrayBagEntry, chip: Frame, edge: UIStroke, text: TextLabel, shape: Frame } } = {}
 	local panel = Instance.new("Frame")
@@ -4487,9 +5797,9 @@ function HudController.init(remotes: ClientRemotes)
 		local band = if percent < config.METAL_START then "ORGANIC" elseif percent < config.DANGER_START then "METAL" else "DANGER"
 		local from = if band == "ORGANIC" then 0 elseif band == "METAL" then config.METAL_START else config.DANGER_START
 		local to = if band == "ORGANIC" then config.METAL_START elseif band == "METAL" then config.DANGER_START else 100
-		-- Bóng vật thể nét nhất ở giữa dải, không bao giờ thay bằng tên thật.
 		local focus = 1 - math.abs(2 * (percent - from) / (to - from) - 1)
 		local color = tintColor(band)
+		local widen = if hdLensLevel >= 1 then 6 else 0
 		value.Text = tostring(percent) .. "%"
 		value.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
 		knob.Position = UDim2.fromScale(percent / 100, 0.5)
@@ -4504,23 +5814,35 @@ function HudController.init(remotes: ClientRemotes)
 			local soft = entry.foilHint == "SOFT" and band == "ORGANIC"
 			local dense = entry.foilHint == "DENSE" and band == "METAL"
 			local hint = entry.obscuredByFoil and (soft or dense)
-			local match = entry.xrayTint == band
-			local accent = if hint then color else tintColor(entry.xrayTint)
+			local nearBand = (entry.xrayTint == "ORGANIC" and percent < config.METAL_START + widen)
+				or (entry.xrayTint == "METAL" and percent >= config.METAL_START - widen and percent < config.DANGER_START + widen)
+				or (entry.xrayTint == "DANGER" and percent >= config.DANGER_START - widen)
+			local match = entry.xrayTint == band or nearBand
+			local visibleDetail = match or autoFocus or isXrayPro
+			local accent = if hint then color elseif visibleDetail then tintColor(entry.xrayTint) elseif hdLensLevel >= config.BAND_ICON_LEVEL then tintColor(entry.xrayTint) else Color3.fromRGB(71, 85, 105)
 			card.edge.Color = accent
 			card.edge.Thickness = if match or hint then 3 else 1
-			card.edge.Transparency = if match then 0 elseif hint then 0.55 - 0.42 * focus elseif autoFocus then 0.25 else 0.55
-			card.chip.BackgroundColor3 = Color3.fromRGB(12, 23, 40):Lerp(accent, if match then 0.42 else 0.14)
-			card.shape.Visible = hint
+			card.edge.Transparency = if match then 0 elseif hint then 0.55 - 0.42 * focus elseif visibleDetail then 0.2 else 0.62
+			card.chip.BackgroundColor3 = Color3.fromRGB(12, 23, 40):Lerp(accent, if match then 0.42 elseif visibleDetail then 0.22 else 0.08)
+			card.shape.Visible = true
+			card.shape.BackgroundTransparency = 1
+			if hint then
+				XrayVisualizer.render(card.shape, entry.itemId, accent, true, entry.foilHint)
+			elseif visibleDetail then
+				XrayVisualizer.render(card.shape, entry.itemId, accent, entry.obscuredByFoil, entry.foilHint)
+			else
+				XrayVisualizer.render(card.shape, "obscured", accent, true, entry.foilHint)
+			end
 			local text = if lang == "vi" then entry.labelVi else entry.labelEn
 			if hint then
-				card.shape.BackgroundColor3 = accent
-				card.shape.BackgroundTransparency = 0.92 - 0.18 * focus
 				text = if soft then Localization.t(lang, "xray_soft") else Localization.t(lang, "xray_dense")
+			elseif not visibleDetail then
+				text = Localization.t(lang, "xray_hidden")
 			elseif match and band == "DANGER" then
 				text = Localization.t(lang, "xray_warning") .. "\n" .. text
 			end
 			card.text.Text = text
-			card.text.TextTransparency = if match or autoFocus then 0 elseif hint then 0.12 - 0.1 * focus else 0.16
+			card.text.TextTransparency = if match or autoFocus or isXrayPro then 0 elseif hint then 0.12 - 0.1 * focus else 0.25
 		end
 	end
 
@@ -4641,16 +5963,23 @@ function HudController.init(remotes: ClientRemotes)
 	end
 
 	local packButtons: { [string]: { button: TextButton, title: TextLabel, edge: UIStroke, badge: TextLabel } } = {}
+	local currentRank = 0
+	local currentDest: GameTypes.DestinationId = "STANDARD"
+	local function isItemUnlocked(item: typeof(GameConfig.ITEMS[1])): boolean
+		return DestinationConfig.isItemUnlocked(currentDest, currentRank, item)
+	end
 	local function renderPackButtons()
 		for _, item in ipairs(GameConfig.ITEMS) do
 			local cell = packButtons[item.id]
+			local unlocked = isItemUnlocked(item)
 			local index = table.find(selectedPack, item.id)
-			cell.title.Text = if lang == "vi" then item.nameVi else item.nameEn
+			local baseName = if lang == "vi" then item.nameVi else item.nameEn
+			cell.title.Text = if unlocked then baseName else baseName .. "\n" .. string.format(Localization.t(lang, "item_locked"), item.unlockRank)
 			cell.title.Size = UDim2.new(1, if index then -36 else -10, 1, -6)
 			cell.badge.Visible = index ~= nil
 			cell.badge.Text = if index then tostring(index) else ""
 			cell.edge.Enabled = index ~= nil
-			cell.button.BackgroundColor3 = if index then Color3.fromRGB(12, 74, 110) else Color3.fromRGB(30, 41, 59)
+			cell.button.BackgroundColor3 = if not unlocked then Color3.fromRGB(24, 24, 36) elseif index then Color3.fromRGB(12, 74, 110) else Color3.fromRGB(30, 41, 59)
 		end
 	end
 	for index, item in ipairs(GameConfig.ITEMS) do
@@ -4682,6 +6011,10 @@ function HudController.init(remotes: ClientRemotes)
 		packButtons[id] = { button = b, title = title, edge = edge, badge = badge }
 		b.MouseButton1Click:Connect(function()
 			if packLocked or gameplayBlocked() then
+				return
+			end
+			if not isItemUnlocked(item) then
+				showToast(string.format(Localization.t(lang, "item_locked"), item.unlockRank))
 				return
 			end
 			local picked = table.find(selectedPack, id)
@@ -4738,15 +6071,30 @@ function HudController.init(remotes: ClientRemotes)
 	local function applyState(st: StatePayload)
 		lastState = st
 		reportShop()
-		local roleText = if st.playerData.role == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
-		lblStatus.Text = string.format(Localization.t(lang, "role_timer"), roleText, st.phaseTimer)
+		if currentRank ~= st.playerData.rankIndex or currentDest ~= st.destinationId then
+			currentRank = st.playerData.rankIndex
+			currentDest = st.destinationId
+			DestinationConfig.pruneLockedItems(currentDest, currentRank, selectedPack)
+		end
+		hdLensLevel = st.playerData.upgrades.hd_xray or 0
+		isXrayPro = st.playerData.xrayProPass
+		saveBanner.Visible = st.playerData.saveWarning
+		tutBar.Visible = not st.playerData.tutorialDone and st.playerData.role == "OFFICER" and not menuOpen()
+		WorldSpectacleController.updateDisplays(st, lang)
+		local rankSpec = GameConfig.RANKS[currentRank + 1] or GameConfig.RANKS[1]
+		local rankName = if lang == "vi" then rankSpec.nameVi else rankSpec.nameEn
+		local roleText = if st.playerData.role == "OFFICER"
+			then (if st.playerData.isDutyOfficer then Localization.t(lang, "role_officer") else Localization.t(lang, "role_k9"))
+			else Localization.t(lang, "role_smuggler")
+		lblStatus.Text = string.format(Localization.t(lang, "role_timer"), roleText .. " · " .. rankName, st.phaseTimer)
 		lblCoins.Text = tostring(st.playerData.coins) .. " " .. Localization.t(lang, "coins") .. " | " .. tostring(st.playerData.reputation) .. "%"
 		refreshShop(st)
 		showEvent(st.flightEvent)
 		packList.Visible = st.playerData.role == "SMUGGLER"
 		xrayRow.Visible = not packList.Visible
 
-		local queueText = string.format(Localization.t(lang, "queue_count"), st.queueLength)
+		local destSpec = DestinationConfig.get(st.destinationId)
+		local queueText = destSpec.code .. " · " .. Localization.t(lang, destSpec.nameKey) .. "   |   " .. string.format(Localization.t(lang, "queue_count"), st.queueLength)
 		if st.nextRole then
 			local nextName = if st.nextRole == "OFFICER" then Localization.t(lang, "role_officer") else Localization.t(lang, "role_smuggler")
 			queueText ..= "   |   " .. string.format(Localization.t(lang, "role_pending"), nextName)
@@ -4762,16 +6110,27 @@ function HudController.init(remotes: ClientRemotes)
 		local ownsBag = st.activeCase.selectedIds ~= nil
 		packLocked = jailed or ownsBag or st.queuePosition > 0 or st.nextRole ~= nil
 		if st.playerData.role == "OFFICER" then
-			btnApprove.Visible = inspecting
-			btnDetain.Visible = inspecting
+			jailBar.Visible = false
+			jailHitBtn.Visible = false
+			local isDuty = st.playerData.isDutyOfficer
+			btnApprove.Visible = inspecting and isDuty
+			btnDetain.Visible = inspecting and isDuty
+			btnK9.Visible = inspecting and not isDuty
+			btnK9.Active = st.playerData.canK9Sniff
+			btnK9.AutoButtonColor = st.playerData.canK9Sniff
+			btnK9.Text = if st.playerData.canK9Sniff then Localization.t(lang, "btn_k9_sniff") else Localization.t(lang, "k9_used")
+			btnK9.BackgroundColor3 = if st.playerData.canK9Sniff then Color3.fromRGB(14, 102, 126) else Color3.fromRGB(51, 65, 85)
 			btnSendBag.Visible = false
 			local decl = if lang == "vi" then st.activeCase.declarationVi else st.activeCase.declarationEn
 			local ban = if lang == "vi" then st.verdictBannerVi else st.verdictBannerEn
-			banner.Text = if inspecting then st.activeCase.travelerName .. ': "' .. decl .. '"' else ban
+			local k9Tag = if st.k9OrganicHint == true then "  |  " .. Localization.t(lang, "k9_alert_yes")
+				elseif st.k9OrganicHint == false then "  |  " .. Localization.t(lang, "k9_alert_no")
+				else ""
+			banner.Text = if inspecting then (st.activeCase.travelerName .. ': "' .. decl .. '"' .. k9Tag) else ban
 
 			local canFocus = st.playerData.xrayProPass
-				or (st.playerData.upgrades.hd_xray or 0) >= GameConfig.XRAY_CONTRAST.AUTO_FOCUS_LEVEL
-			local sig = "OFF|" .. lang .. "|" .. tostring(canFocus)
+				or hdLensLevel >= GameConfig.XRAY_CONTRAST.FULL_AUTOFOCUS_LEVEL
+			local sig = "OFF|" .. tostring(st.roundNumber) .. "|" .. lang .. "|" .. tostring(canFocus) .. "|" .. tostring(hdLensLevel)
 			for _, entry in ipairs(st.activeCase.xrayEntries) do
 				sig ..= "|" .. entry.itemId .. ":" .. (entry.foilHint or "")
 			end
@@ -4779,34 +6138,36 @@ function HudController.init(remotes: ClientRemotes)
 				lastUiSig = sig
 				panel.Visible = true
 				autoFocus = canFocus
-				mode.Text = if autoFocus then Localization.t(lang, "xray_auto") else Localization.t(lang, "xray_contrast")
+				mode.Text = if isXrayPro then Localization.t(lang, "xray_thermal")
+					elseif autoFocus then Localization.t(lang, "xray_auto")
+					else Localization.t(lang, "xray_contrast")
 				low.Text = Localization.t(lang, "xray_organic")
 				mid.Text = Localization.t(lang, "xray_metal")
 				high.Text = Localization.t(lang, "xray_danger")
 				clearXray()
 				for _, ent in ipairs(st.activeCase.xrayEntries) do
 					local chip = Instance.new("Frame")
-					chip.Size = UDim2.new(0.25, -8, 0, 54)
+					chip.Size = UDim2.new(0.25, -8, 0, 56)
 					chip.Parent = xrayRow
 					addCorner(chip, 8)
 					local edge = addStroke(chip, tintColor(ent.xrayTint), 1)
 					local shape = Instance.new("Frame")
-					shape.AnchorPoint = Vector2.new(0.5, 0.5)
-					shape.Position = UDim2.fromScale(0.5, 0.5)
-					shape.Size = UDim2.fromOffset(42, 30)
-					shape.Visible = false
+					shape.AnchorPoint = Vector2.new(0.5, 0)
+					shape.Position = UDim2.new(0.5, 0, 0, 3)
+					shape.Size = UDim2.new(1, -8, 0, 32)
+					shape.BackgroundTransparency = 1
+					shape.Visible = true
 					shape.Parent = chip
-					addCorner(shape, if ent.foilHint == "SOFT" then 15 else 3)
 					local txt = Instance.new("TextLabel")
-					txt.Size = UDim2.new(1, -6, 1, -6)
-					txt.Position = UDim2.new(0, 3, 0, 3)
+					txt.Size = UDim2.new(1, -6, 0, 20)
+					txt.Position = UDim2.new(0, 3, 1, -22)
 					txt.BackgroundTransparency = 1
 					txt.TextColor3 = Color3.fromRGB(255, 255, 255)
 					txt.Font = Enum.Font.GothamBold
 					txt.TextScaled = true
 					txt.TextWrapped = true
 					txt.Parent = chip
-					addTextLimit(txt, 8, 12)
+					addTextLimit(txt, 8, 11)
 					table.insert(cards, { entry = ent, chip = chip, edge = edge, text = txt, shape = shape })
 				end
 				paintContrast()
@@ -4819,6 +6180,7 @@ function HudController.init(remotes: ClientRemotes)
 			end
 			btnApprove.Visible = false
 			btnDetain.Visible = false
+			btnK9.Visible = false
 			btnSendBag.Visible = true
 			btnSendBag.Active = not packLocked
 			btnSendBag.AutoButtonColor = not packLocked
@@ -4837,6 +6199,13 @@ function HudController.init(remotes: ClientRemotes)
 			else
 				banner.Text = string.format(Localization.t(lang, "pack_hint"), #selectedPack)
 			end
+			local showMini = jailed and st.playerData.jailHits < GameConfig.JAIL_MINI_MAX_HITS
+			jailBar.Visible = showMini
+			jailHitBtn.Visible = showMini
+			packList.Visible = st.playerData.role == "SMUGGLER" and not showMini
+			if showMini then
+				jailHitBtn.Text = string.format(Localization.t(lang, "jail_break_btn"), st.playerData.jailHits, GameConfig.JAIL_MINI_MAX_HITS, GameConfig.JAIL_MINI_REDUCE_SEC)
+			end
 			if jailed then
 				banner.Text = string.format(Localization.t(lang, "jail_timer"), st.playerData.jailSeconds)
 				local credit = st.playerData.bailCredits
@@ -4854,7 +6223,7 @@ function HudController.init(remotes: ClientRemotes)
 					bail.Text = btnSendBag.Text
 				end
 			end
-			local sig = "SMUG|" .. lang
+			local sig = "SMUG|" .. tostring(st.roundNumber) .. "|" .. lang .. "|" .. tostring(currentRank) .. "|" .. currentDest
 			if sig ~= lastUiSig then
 				lastUiSig = sig
 				clearXray()
@@ -4865,12 +6234,16 @@ function HudController.init(remotes: ClientRemotes)
 
 	local function decide(decision: "approve" | "detain")
 		local current = lastState
-		if not current or current.phase ~= "INSPECTION" or current.playerData.role ~= "OFFICER" then
+		if not current or current.phase ~= "INSPECTION" or current.playerData.role ~= "OFFICER" or not current.playerData.isDutyOfficer then
+			return
+		end
+		if decidedRound == current.roundNumber then
 			return
 		end
 		if gameplayBlocked() or UserInputService:GetFocusedTextBox() then
 			return
 		end
+		decidedRound = current.roundNumber
 		remotes.officerDecision:FireServer(decision, current.roundNumber)
 	end
 	btnApprove.MouseButton1Click:Connect(function()
@@ -4878,6 +6251,13 @@ function HudController.init(remotes: ClientRemotes)
 	end)
 	btnDetain.MouseButton1Click:Connect(function()
 		decide("detain")
+	end)
+	btnK9.MouseButton1Click:Connect(function()
+		local current = lastState
+		if current and current.playerData.canK9Sniff and not gameplayBlocked() then
+			EffectsAndAudioController.playK9Bark()
+			remotes.specialAction:FireServer("k9_sniff", current.roundNumber)
+		end
 	end)
 
 	local function toggleShop()
@@ -4907,24 +6287,14 @@ function HudController.init(remotes: ClientRemotes)
 			decide("approve")
 		elseif input.KeyCode == Enum.KeyCode.E then
 			decide("detain")
-		elseif input.KeyCode == Enum.KeyCode.B then
+		elseif input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.M then
 			toggleShop()
 		end
 	end)
-	-- Tab thường dùng cho danh sách người chơi. Chỉ giữ phím khi HUD nhận thao tác.
-	local tabAction = "AirportCustomsShop"
-	ContextActionService:BindActionAtPriority(tabAction, function(_, state)
-		if typingOrMenu() or replyPopup.Visible then
-			return Enum.ContextActionResult.Pass
-		end
-		if state == Enum.UserInputState.Begin then
-			toggleShop()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Tab)
+	-- Không chiếm phím Tab để giữ nguyên PlayerList mặc định của Roblox.
 	gui.Destroying:Connect(function()
 		keyboard:Disconnect()
-		ContextActionService:UnbindAction(tabAction)
+		WorldSpectacleController.clear()
 	end)
 
 	btnHelp.MouseButton1Click:Connect(function()
@@ -4960,9 +6330,12 @@ function HudController.init(remotes: ClientRemotes)
 		btnSendBag.Text = Localization.t(lang, "btn_submit")
 		helpText.Text = Localization.t(lang, "help_body")
 		btnCloseHelp.Text = Localization.t(lang, "btn_close")
+		tutText.Text = Localization.t(lang, "tutorial_step")
+		tutSkip.Text = Localization.t(lang, "tutorial_skip")
+		saveBanner.Text = Localization.t(lang, "save_warning")
 		refreshMotion()
 		if stamp.Visible and lastState then
-			labelStamp(lastState.verdict == "detained")
+			labelStamp(lastState.verdict == "detained", lastState.playerData.equippedStamp)
 		end
 		lastUiSig = ""
 		if lastState then
@@ -4987,14 +6360,20 @@ function HudController.init(remotes: ClientRemotes)
 			EffectsAndAudioController.clearRound()
 			lastCueTimer = -1
 			if st.phase == "INSPECTION" then
+				decidedRound = -1
 				EffectsAndAudioController.playBagScan()
+				if previous and (previous.destinationId ~= st.destinationId or (st.flightEvent and not previous.flightEvent)) then
+					EffectsAndAudioController.playPaChime()
+				end
 			elseif st.phase == "VERDICT" then
 				if st.verdict == "approved" or st.verdict == "detained" then
 					local detained = st.verdict == "detained"
-					labelStamp(detained)
+					labelStamp(detained, st.playerData.equippedStamp)
 					EffectsAndAudioController.showVerdict(GameConfig.MAP_FOLDER_NAME, detained, stamp, stampScale)
 					if detained then
 						EffectsAndAudioController.playDetainSiren()
+						EffectsAndAudioController.playContrabandPop()
+						WorldSpectacleController.spawnContrabandPop(EffectsAndAudioController.isMotionReduced())
 					else
 						EffectsAndAudioController.playApproveStamp()
 					end
@@ -5035,6 +6414,379 @@ function HudController.init(remotes: ClientRemotes)
 end
 
 return HudController
+]]></ProtectedString></Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX1100020">
+      <Properties><string name="Name">WorldSpectacleController</string><ProtectedString name="Source"><![CDATA[--!strict
+-- src/client/WorldSpectacleController.luau
+-- Màn hình X-Ray 3D trên cổng, bảng chuyến bay 3D và hiệu ứng Contraband Pop-out 3D phía client
+
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local GameTypes = require(Shared:WaitForChild("GameTypes"))
+local Localization = require(Shared:WaitForChild("Localization"))
+
+local XrayVisualizer = require(script.Parent:WaitForChild("XrayVisualizer"))
+
+type StatePayload = GameTypes.StatePayload
+type Lang = Localization.Lang
+
+local WorldSpectacleController = {}
+
+local activePopFolder: Folder? = nil
+local popCleanupConn: RBXScriptConnection? = nil
+local lastWorldSig = ""
+local lastFlightSig = ""
+
+local function tintColor(tint: string): Color3
+	if tint == "OBSCURED" then
+		return Color3.fromRGB(100, 116, 139)
+	elseif tint == "DANGER" then
+		return Color3.fromRGB(239, 68, 68)
+	elseif tint == "METAL" then
+		return Color3.fromRGB(245, 158, 11)
+	end
+	return Color3.fromRGB(34, 197, 94)
+end
+
+local function clearPop()
+	if popCleanupConn then
+		popCleanupConn:Disconnect()
+		popCleanupConn = nil
+	end
+	if activePopFolder then
+		activePopFolder:Destroy()
+		activePopFolder = nil
+	end
+end
+
+function WorldSpectacleController.clear()
+	clearPop()
+end
+
+function WorldSpectacleController.updateDisplays(st: StatePayload, lang: Lang)
+	local map = Workspace:FindFirstChild(GameConfig.MAP_FOLDER_NAME)
+	if not map then
+		return
+	end
+
+	-- 1. Màn hình X-Ray 3D trên cổng cho toàn bộ phòng cùng xem
+	local screenPart = map:FindFirstChild("XrayWorldScreen")
+	local xrayGui = if screenPart then screenPart:FindFirstChild("WorldXrayDisplay") else nil
+	if xrayGui and xrayGui:IsA("SurfaceGui") then
+		local sig = st.roundNumber .. "|" .. st.phase .. "|" .. tostring(st.verdict or "") .. "|" .. lang
+		for _, entry in ipairs(st.activeCase.xrayEntries) do
+			sig ..= "|" .. entry.itemId
+		end
+		if sig ~= lastWorldSig then
+			lastWorldSig = sig
+			local oldGrid = xrayGui:FindFirstChild("Slots")
+			if oldGrid then
+				oldGrid:Destroy()
+			end
+			local holder = Instance.new("Frame")
+			holder.Name = "Slots"
+			holder.Position = UDim2.fromScale(0.03, 0.24)
+			holder.Size = UDim2.fromScale(0.94, 0.54)
+			holder.BackgroundColor3 = Color3.fromRGB(3, 18, 32)
+			holder.BorderSizePixel = 0
+			holder.Parent = xrayGui
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			layout.VerticalAlignment = Enum.VerticalAlignment.Center
+			layout.Padding = UDim.new(0.02, 0)
+			layout.Parent = holder
+
+			for _, entry in ipairs(st.activeCase.xrayEntries) do
+				local card = Instance.new("Frame")
+				card.Size = UDim2.fromScale(0.23, 0.9)
+				card.BackgroundColor3 = Color3.fromRGB(12, 26, 45)
+				card.BorderSizePixel = 0
+				card.Parent = holder
+				local corner = Instance.new("UICorner")
+				corner.CornerRadius = UDim.new(0, 8)
+				corner.Parent = card
+				local col = tintColor(entry.xrayTint)
+				local stroke = Instance.new("UIStroke")
+				stroke.Color = col
+				stroke.Thickness = 3
+				stroke.Parent = card
+
+				local iconBox = Instance.new("Frame")
+				iconBox.Size = UDim2.fromScale(1, 0.68)
+				iconBox.Position = UDim2.fromScale(0, 0.04)
+				iconBox.BackgroundTransparency = 1
+				iconBox.Parent = card
+				XrayVisualizer.render(iconBox, entry.itemId, col, entry.obscuredByFoil, entry.foilHint)
+
+				local lbl = Instance.new("TextLabel")
+				lbl.Size = UDim2.fromScale(0.92, 0.26)
+				lbl.Position = UDim2.fromScale(0.04, 0.72)
+				lbl.BackgroundTransparency = 1
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextScaled = true
+				lbl.TextColor3 = Color3.fromRGB(241, 245, 249)
+				lbl.Text = if lang == "vi" then entry.labelVi else entry.labelEn
+				lbl.Parent = card
+			end
+
+			local status = xrayGui:FindFirstChild("StatusLine")
+			if not status then
+				local created = Instance.new("TextLabel")
+				created.Name = "StatusLine"
+				created.Size = UDim2.fromScale(0.96, 0.16)
+				created.Position = UDim2.fromScale(0.02, 0.81)
+				created.BackgroundTransparency = 1
+				created.Font = Enum.Font.GothamBlack
+				created.TextScaled = true
+				created.Parent = xrayGui
+				status = created
+			end
+			if status and status:IsA("TextLabel") then
+				if st.phase == "VERDICT" and st.verdict == "detained" then
+					status.TextColor3 = Color3.fromRGB(255, 97, 87)
+					status.Text = Localization.t(lang, "stamp_detained")
+				elseif st.phase == "VERDICT" and st.verdict == "approved" then
+					status.TextColor3 = Color3.fromRGB(74, 252, 156)
+					status.Text = Localization.t(lang, "stamp_approved")
+				else
+					status.TextColor3 = Color3.fromRGB(125, 211, 252)
+					status.Text = st.activeCase.travelerName
+				end
+			end
+		end
+	end
+
+	-- 2. Bảng chuyến bay & luật điểm đến 3D
+	local boardPart = map:FindFirstChild("FlightInfoBoard")
+	local boardGui = if boardPart then boardPart:FindFirstChild("FlightBoard") else nil
+	if boardGui and boardGui:IsA("SurfaceGui") then
+		local eventKey = tostring(st.flightEvent or "")
+		local fSig = st.destinationId .. "|" .. eventKey .. "|" .. lang
+		if fSig ~= lastFlightSig then
+			lastFlightSig = fSig
+			local dest = DestinationConfig.get(st.destinationId)
+			local body = boardGui:FindFirstChild("FlightBody")
+			if not body then
+				local created = Instance.new("Frame")
+				created.Name = "FlightBody"
+				created.Size = UDim2.fromScale(0.94, 0.74)
+				created.Position = UDim2.fromScale(0.03, 0.23)
+				created.BackgroundTransparency = 1
+				created.Parent = boardGui
+				body = created
+			end
+			if body and body:IsA("Frame") then
+				for _, ch in ipairs(body:GetChildren()) do
+					if ch:IsA("GuiObject") then
+						ch:Destroy()
+					end
+				end
+				local nameLbl = Instance.new("TextLabel")
+				nameLbl.Size = UDim2.fromScale(1, 0.34)
+				nameLbl.BackgroundTransparency = 1
+				nameLbl.Font = Enum.Font.GothamBlack
+				nameLbl.TextScaled = true
+				nameLbl.TextColor3 = dest.accent
+				nameLbl.Text = dest.code .. "  ·  " .. Localization.t(lang, dest.nameKey)
+				nameLbl.Parent = body
+
+				local ruleLbl = Instance.new("TextLabel")
+				ruleLbl.Size = UDim2.fromScale(1, 0.3)
+				ruleLbl.Position = UDim2.fromScale(0, 0.35)
+				ruleLbl.BackgroundTransparency = 1
+				ruleLbl.Font = Enum.Font.GothamBold
+				ruleLbl.TextScaled = true
+				ruleLbl.TextWrapped = true
+				ruleLbl.TextColor3 = Color3.fromRGB(241, 245, 249)
+				ruleLbl.Text = Localization.t(lang, dest.ruleKey)
+				ruleLbl.Parent = body
+
+				if st.flightEvent then
+					local evKey = if st.flightEvent == "DOUBLE_BOUNTY" then "flight_bounty" elseif st.flightEvent == "STRICT_ORGANIC_BAN" then "flight_organic" else "flight_rush"
+					local evLbl = Instance.new("TextLabel")
+					evLbl.Size = UDim2.fromScale(1, 0.28)
+					evLbl.Position = UDim2.fromScale(0, 0.69)
+					evLbl.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+					evLbl.Font = Enum.Font.GothamBlack
+					evLbl.TextScaled = true
+					evLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+					evLbl.Text = Localization.t(lang, evKey)
+					evLbl.Parent = body
+				end
+			end
+		end
+	end
+end
+
+function WorldSpectacleController.spawnContrabandPop(reducedMotion: boolean)
+	clearPop()
+	if reducedMotion then
+		return
+	end
+	local map = Workspace:FindFirstChild(GameConfig.MAP_FOLDER_NAME)
+	local bag = if map then map:FindFirstChild("SuitcaseProp") else nil
+	if not bag or not bag:IsA("BasePart") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalContrabandPop"
+	folder.Parent = Workspace
+	activePopFolder = folder
+
+	local palette = {
+		Color3.fromRGB(251, 191, 36),
+		Color3.fromRGB(239, 68, 68),
+		Color3.fromRGB(34, 211, 238),
+		Color3.fromRGB(244, 114, 182),
+		Color3.fromRGB(74, 222, 128),
+		Color3.fromRGB(255, 255, 255),
+	}
+	type Piece = { part: Part, vel: Vector3, spin: Vector3 }
+	local pieces: { Piece } = {}
+	for i = 1, 8 do
+		local p = Instance.new("Part")
+		p.Size = if i == 1 then Vector3.new(1.1, 1.1, 1.1) else Vector3.new(0.55, 0.55, 0.35)
+		p.Shape = if i <= 2 then Enum.PartType.Ball else Enum.PartType.Block
+		p.Material = if i <= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		p.Color = palette[((i - 1) % #palette) + 1]
+		p.Anchored = true
+		p.CanCollide = false
+		p.CFrame = bag.CFrame * CFrame.new(0, 1.5, 0)
+		p.Parent = folder
+		local angle = (i / 8) * math.pi * 2
+		table.insert(pieces, {
+			part = p,
+			vel = Vector3.new(math.cos(angle) * 9, 14 + (i % 3) * 3.5, math.sin(angle) * 9),
+			spin = Vector3.new(4 + i, 5, 3 + i * 0.5),
+		})
+	end
+
+	local elapsed = 0
+	popCleanupConn = RunService.PreRender:Connect(function(dt: number)
+		elapsed += dt
+		if elapsed >= 2.2 then
+			clearPop()
+			return
+		end
+		for _, piece in ipairs(pieces) do
+			piece.vel += Vector3.new(0, -34 * dt, 0)
+			local nextPos = piece.part.Position + piece.vel * dt
+			if nextPos.Y < 0.6 then
+				nextPos = Vector3.new(nextPos.X, 0.6, nextPos.Z)
+				piece.vel = Vector3.new(piece.vel.X * 0.6, math.abs(piece.vel.Y) * 0.45, piece.vel.Z * 0.6)
+			end
+			piece.part.CFrame = CFrame.new(nextPos) * CFrame.Angles(piece.spin.X * elapsed, piece.spin.Y * elapsed, piece.spin.Z * elapsed)
+			piece.part.Transparency = math.clamp((elapsed - 1.4) / 0.8, 0, 1)
+		end
+	end)
+end
+
+return WorldSpectacleController
+]]></ProtectedString></Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX1100021">
+      <Properties><string name="Name">XrayVisualizer</string><ProtectedString name="Source"><![CDATA[--!strict
+-- src/client/XrayVisualizer.luau
+-- Dựng hình bóng (silhouette) X-Ray bằng UI primitives cho cả HUD 2D và màn hình X-Ray 3D
+
+local XrayVisualizer = {}
+
+local function addPiece(parent: Frame, size: UDim2, pos: UDim2, color: Color3, cornerPx: number, rot: number?, transparency: number?): Frame
+	local part = Instance.new("Frame")
+	part.AnchorPoint = Vector2.new(0.5, 0.5)
+	part.Size = size
+	part.Position = pos
+	part.BackgroundColor3 = color
+	part.BackgroundTransparency = transparency or 0.15
+	part.BorderSizePixel = 0
+	if rot then
+		part.Rotation = rot
+	end
+	part.Parent = parent
+	if cornerPx > 0 then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, cornerPx)
+		c.Parent = part
+	end
+	return part
+end
+
+function XrayVisualizer.render(canvas: Frame, itemId: string, color: Color3, obscured: boolean, foilHint: ("SOFT" | "DENSE")?)
+	for _, child in ipairs(canvas:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if obscured then
+		if foilHint == "SOFT" then
+			addPiece(canvas, UDim2.fromOffset(30, 22), UDim2.fromScale(0.5, 0.52), color, 11, -6, 0.35)
+		else
+			addPiece(canvas, UDim2.fromOffset(28, 22), UDim2.fromScale(0.5, 0.5), color, 3, 0, 0.32)
+		end
+		addPiece(canvas, UDim2.fromOffset(38, 4), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(226, 232, 240), 2, -18, 0.45)
+		return
+	end
+	if itemId == "bread" then
+		addPiece(canvas, UDim2.fromOffset(34, 12), UDim2.fromScale(0.5, 0.54), color, 6, -12)
+		addPiece(canvas, UDim2.fromOffset(4, 10), UDim2.fromScale(0.38, 0.52), Color3.fromRGB(15, 23, 42), 2, 18, 0.55)
+		addPiece(canvas, UDim2.fromOffset(4, 10), UDim2.fromScale(0.55, 0.52), Color3.fromRGB(15, 23, 42), 2, 18, 0.55)
+	elseif itemId == "clothes" then
+		addPiece(canvas, UDim2.fromOffset(10, 20), UDim2.fromScale(0.42, 0.48), color, 4, -6)
+		addPiece(canvas, UDim2.fromOffset(14, 9), UDim2.fromScale(0.52, 0.72), color, 4, 0)
+	elseif itemId == "laptop" then
+		addPiece(canvas, UDim2.fromOffset(28, 16), UDim2.fromScale(0.5, 0.42), color, 3)
+		addPiece(canvas, UDim2.fromOffset(34, 5), UDim2.fromScale(0.5, 0.72), color, 2)
+	elseif itemId == "chicken" or itemId == "plush_chicken" then
+		addPiece(canvas, UDim2.fromOffset(22, 16), UDim2.fromScale(0.46, 0.6), color, 8)
+		addPiece(canvas, UDim2.fromOffset(12, 12), UDim2.fromScale(0.68, 0.36), color, 6)
+		addPiece(canvas, UDim2.fromOffset(6, 5), UDim2.fromScale(0.84, 0.36), Color3.fromRGB(251, 146, 60), 2)
+		addPiece(canvas, UDim2.fromOffset(5, 6), UDim2.fromScale(0.68, 0.18), Color3.fromRGB(239, 68, 68), 3)
+	elseif itemId == "gold_brick" then
+		addPiece(canvas, UDim2.fromOffset(32, 14), UDim2.fromScale(0.5, 0.58), color, 2)
+		addPiece(canvas, UDim2.fromOffset(24, 6), UDim2.fromScale(0.5, 0.36), color, 2, 0, 0.35)
+	elseif itemId == "rubber_snake" then
+		addPiece(canvas, UDim2.fromOffset(26, 7), UDim2.fromScale(0.46, 0.34), color, 4, -14)
+		addPiece(canvas, UDim2.fromOffset(24, 7), UDim2.fromScale(0.52, 0.56), color, 4, 14)
+		addPiece(canvas, UDim2.fromOffset(22, 7), UDim2.fromScale(0.48, 0.76), color, 4, -8)
+	elseif itemId == "tick_clock" or itemId == "toy_clock" then
+		addPiece(canvas, UDim2.fromOffset(24, 24), UDim2.fromScale(0.5, 0.54), color, 12)
+		addPiece(canvas, UDim2.fromOffset(8, 5), UDim2.fromScale(0.32, 0.22), color, 2, -28)
+		addPiece(canvas, UDim2.fromOffset(8, 5), UDim2.fromScale(0.68, 0.22), color, 2, 28)
+		addPiece(canvas, UDim2.fromOffset(3, 9), UDim2.fromScale(0.5, 0.44), Color3.fromRGB(15, 23, 42), 1)
+	elseif itemId == "mystery_potion" then
+		addPiece(canvas, UDim2.fromOffset(22, 18), UDim2.fromScale(0.5, 0.64), color, 9)
+		addPiece(canvas, UDim2.fromOffset(8, 12), UDim2.fromScale(0.5, 0.3), color, 2)
+		addPiece(canvas, UDim2.fromOffset(12, 4), UDim2.fromScale(0.5, 0.16), color, 2)
+	elseif itemId == "lead_foil" then
+		addPiece(canvas, UDim2.fromOffset(30, 22), UDim2.fromScale(0.5, 0.5), color, 2)
+		addPiece(canvas, UDim2.fromOffset(22, 2), UDim2.fromScale(0.5, 0.38), Color3.fromRGB(15, 23, 42), 1, -10, 0.4)
+		addPiece(canvas, UDim2.fromOffset(22, 2), UDim2.fromScale(0.5, 0.62), Color3.fromRGB(15, 23, 42), 1, 10, 0.4)
+	elseif itemId == "dragon_egg" then
+		addPiece(canvas, UDim2.fromOffset(22, 28), UDim2.fromScale(0.5, 0.52), color, 11)
+		addPiece(canvas, UDim2.fromOffset(6, 10), UDim2.fromScale(0.5, 0.52), Color3.fromRGB(254, 240, 138), 2, 22, 0.2)
+	elseif itemId == "karaoke_speaker" then
+		addPiece(canvas, UDim2.fromOffset(20, 26), UDim2.fromScale(0.5, 0.52), color, 3)
+		addPiece(canvas, UDim2.fromOffset(12, 12), UDim2.fromScale(0.5, 0.62), Color3.fromRGB(15, 23, 42), 6, 0, 0.4)
+		addPiece(canvas, UDim2.fromOffset(8, 8), UDim2.fromScale(0.5, 0.32), Color3.fromRGB(15, 23, 42), 4, 0, 0.4)
+	elseif itemId == "robo_cat" then
+		addPiece(canvas, UDim2.fromOffset(24, 18), UDim2.fromScale(0.5, 0.56), color, 5)
+		addPiece(canvas, UDim2.fromOffset(8, 8), UDim2.fromScale(0.32, 0.28), color, 1, -24)
+		addPiece(canvas, UDim2.fromOffset(8, 8), UDim2.fromScale(0.68, 0.28), color, 1, 24)
+		addPiece(canvas, UDim2.fromOffset(5, 5), UDim2.fromScale(0.4, 0.52), Color3.fromRGB(15, 23, 42), 2, 0, 0.25)
+		addPiece(canvas, UDim2.fromOffset(5, 5), UDim2.fromScale(0.6, 0.52), Color3.fromRGB(15, 23, 42), 2, 0, 0.25)
+	else
+		addPiece(canvas, UDim2.fromOffset(22, 22), UDim2.fromScale(0.5, 0.5), color, 5)
+	end
+end
+
+return XrayVisualizer
 ]]></ProtectedString></Properties>
     </Item>
     </Item>

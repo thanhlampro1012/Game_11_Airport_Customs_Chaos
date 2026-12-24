@@ -17,6 +17,8 @@
 | Solo | F5, dùng Q/E, đổi vai, gửi va-li | Đứng tại TerminalSpawn, bot lấp hàng, va-li đúng mẫu, không kẹt timer |
 | 2 client | A làm Hải Quan, B gửi vàng và chì. A hỏi khi B đang nhập Giftcode | Shop đóng, bản nháp còn nguyên. B trả lời được trong 4 giây. A chưa nâng cấp chỉ thấy nhiễu |
 | 2 client | Kiểm tra cả cho qua và bắt giữ. Bật Reduce Motion và tắt âm | Hướng chuyển động đúng, cửa giam trở về chỗ cũ, không rung camera khi giảm chuyển động |
+| Đổi chuyến | Ở bậc 0, chọn Mèo Máy và Laptop tại Tokyo rồi đợi chuyến Tropical | Mèo Máy tự bỏ chọn, Laptop giữ nguyên. Badge đánh lại thứ tự, gửi được va-li |
+| Phòng giam | Bấm đúng vùng xanh khi HUD còn 1 giây | Thả ngay, không hoàn danh dự như khi dùng bảo lãnh |
 | 4–8 client | Gửi đồng thời, đổi vai giữa hàng, thoát khi đang soi | Thứ tự đúng, không xử lý trùng. Khi Hải Quan cuối cùng thoát, AI tiếp quản trong tối đa 4 giây |
 | 12 tài khoản | Server riêng với 1 Hải Quan và 11 hành khách | Mỗi va-li được xử lý một lần. Chỉ chủ va-li nhận danh sách gốc |
 | Mobile và tablet | Thử EN/VI, xoay dọc và ngang, kéo X-Ray, cuộn 14 món, mở bàn phím | Đọc được chữ, không mất thao tác khi nhận StateSync, không bấm xuyên Shop |
@@ -38,9 +40,10 @@ Probe đo 3 khoảng, mỗi khoảng ít nhất 10 giây, chỉ đọc dữ li�
 | Kiểm tra | Kết quả |
 |---|---|
 | Build và verify | 10/10. Selene 0 errors, 0 warnings. Rojo build thành công. Luau LSP không có lỗi kiểu |
-| Artifact | 18 script đồng bộ, 88 Part và SpawnLocation trong map, 121 khóa EN/VI |
+| Artifact | 21 script đồng bộ, 45 file, Single-Source-of-Truth `tools/map_manifest.json`, 171 khóa EN/VI |
+| Audit tĩnh và kinh tế | Kiểm tra tên đối tượng cấp đầu của map, HUD và các điểm gọi gameplay. Mô phỏng 10.000 lượt cho mỗi vai đạt trung bình 143,7 Xu cho hành khách và 160,6 Xu cho Hải Quan. Tổng chi phí mua và nâng cấp là 33.700 Xu |
 | Kiểm tra đầu vào | 5.015 va-li hợp lệ, 5.034 bị từ chối. SubmitBag nhận 3 và chặn 47 trong phép thử 50 yêu cầu/giây |
-| Mô phỏng server | Đọc XML của chính bản MVP. Chạy riêng từng mức từ 1 đến 12 người. Kiểm tra FIFO, quyền đọc X-Ray, hết lượt, phản hồi và 5 skin |
+| Mô phỏng server | Đọc XML của chính bản MVP. Chạy riêng từng mức từ 1 đến 12 người. Kiểm tra FIFO, quyền đọc X-Ray, hết lượt, phản hồi và 5 skin. Thử cả đổi chuyến Tokyo → Tropical, hai lần giảm án, thưởng và phạt tại Royal Gala |
 | Chạy kéo dài | 12 người, 300 vòng bổ sung, đủ 3 sự kiện. Tổng kịch bản 84.987 nhịp, 78.166 lần gửi trạng thái và 151 cú đẩy. Không phát sinh thêm Instance giả lập trong đoạn 300 vòng |
 | HUD giả lập riêng | 12 chiều rộng và 7 kích thước ngang, popup, phím tắt, cảm ứng, nhãn pass EN/VI và hủy rung khi camera đổi. Đây là ca thử trong thư mục tạm, chưa đo hiển thị thật |
 | Release | 5 nhóm unit test đạt. Bản sao dùng ID mô phỏng đạt 10/10. Đã thử 65 cấu hình sai. Repo chính bị chặn đúng 13 mục gồm 12 ID bằng 0 và cờ test Studio |
@@ -51,8 +54,9 @@ Bài test offline dùng Luau CLI với dịch vụ giả lập và kiểm tra qu
 ## Thay đổi cần theo dõi khi chơi thử
 
 - Map có thêm 28 chi tiết cố định, không va chạm. Ba bản map đã đồng bộ. X-Ray dùng lại tối đa ba nhóm dữ liệu mỗi lượt và xóa cache khi đổi va-li.
-- Đã xét 1.470 tổ hợp gồm 1–4 món khác nhau. Khi AI xử lý, mỗi món cấm từ món thứ hai cộng 10 điểm phần trăm vào xác suất bắt, tối đa 90%. Không đổi giá, phần thưởng cơ bản hay quyết định của Hải Quan thật.
-- Ví dụ với đồng hồ tích tắc, chì, trứng rồng và mèo máy, người mới nhận 1.170 Xu nếu qua cửa. Xác suất bị AI bắt tăng từ 28% lên 48%. Giá trị kỳ vọng mỗi lần gửi giảm từ 842,4 xuống 608,4 Xu, chưa tính sự kiện, nâng cấp, thời gian giam hay thành tựu. Cần đối chiếu với hành vi thật trước khi chốt giá.
+- Mỗi mẫu bắt đầu ở bậc 0, 100 danh dự và 300 Xu, không có nâng cấp hoặc pass. Hành khách chọn ngẫu nhiên 3 món được phép lúc gửi. AI soi ở lượt kế tiếp. Hải Quan được giả định quyết định đúng 70% khi gặp bot, với xác suất bot mang hàng cấm là 58%.
+- Mô phỏng dùng hệ số danh dự, luật 5 điểm đến, sự kiện cách nhau 4–5 lượt, tiền phạt và bồi thường. Không tính thưởng nhiệm vụ, thành tựu hay thời gian chờ. Đây là ước tính trên từng lượt, chưa đo thu nhập theo giờ của người chơi thật.
+- Va-li sạch bọc chì có xác suất bị AI giữ nhầm 14% khi chưa nâng cấp. Với chì và 3 món cấm, xác suất bị bắt là 48%.
 
 ## Chạy lại bằng PowerShell 7
 

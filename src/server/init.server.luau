@@ -36,6 +36,7 @@ end
 local submitBagRemote = makeRemote(RemoteNames.SUBMIT_BAG)
 local decisionRemote = makeRemote(RemoteNames.OFFICER_DECISION)
 local interrogateRemote = makeRemote(RemoteNames.INTERROGATE)
+local specialRemote = makeRemote(RemoteNames.SPECIAL_ACTION)
 local switchRoleRemote = makeRemote(RemoteNames.SWITCH_ROLE)
 local onboardingRemote = makeRemote(RemoteNames.ONBOARDING_ACTION)
 local shopRemote = makeRemote(RemoteNames.SHOP_ACTION)
@@ -92,6 +93,9 @@ submitBagRemote.OnServerEvent:Connect(function(player: Player, listRaw: unknown)
 	if not SecurityGuard.checkRateLimit(player, "bag", 0.4, 3) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	local clean = SecurityGuard.sanitizeBagList(listRaw)
 	if clean then
 		CustomsRoundService.handleSubmitBag(player, clean)
@@ -100,6 +104,9 @@ end)
 
 decisionRemote.OnServerEvent:Connect(function(player: Player, decisionRaw: unknown, round: unknown)
 	if not SecurityGuard.checkRateLimit(player, "verdict", 0.3, 4) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	if type(round) ~= "number" or round < 1 or round % 1 ~= 0 then
@@ -114,10 +121,13 @@ interrogateRemote.OnServerEvent:Connect(function(player: Player, action: unknown
 	if not SecurityGuard.checkRateLimit(player, "interrogate", 0.25, 4) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if action ~= "ask" and action ~= "answer" then
 		return
 	end
-	if type(choice) ~= "number" or (choice ~= 1 and choice ~= 2) then
+	if type(choice) ~= "number" or choice % 1 ~= 0 or choice < 1 or choice > 4 then
 		return
 	end
 	if type(round) ~= "number" or round < 1 or round % 1 ~= 0 then
@@ -126,8 +136,27 @@ interrogateRemote.OnServerEvent:Connect(function(player: Player, action: unknown
 	CustomsRoundService.handleInterrogation(player, action :: "ask" | "answer", choice, round)
 end)
 
+specialRemote.OnServerEvent:Connect(function(player: Player, action: unknown, arg: unknown)
+	if not SecurityGuard.checkRateLimit(player, "special", 0.35, 3) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
+	if not SecurityGuard.isSafeShortString(action, 20) then
+		return
+	end
+	if type(arg) ~= "number" or arg % 1 ~= 0 or arg < 0 then
+		return
+	end
+	CustomsRoundService.handleSpecialAction(player, action :: string, arg :: number)
+end)
+
 switchRoleRemote.OnServerEvent:Connect(function(player: Player)
 	if not SecurityGuard.checkRateLimit(player, "role", 0.4, 3) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	CustomsRoundService.handleSwitchRole(player)
@@ -138,8 +167,14 @@ onboardingRemote.OnServerEvent:Connect(function(player: Player, action: unknown,
 	if not SecurityGuard.checkRateLimit(player, "onboarding", 0, 4) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if action == "shop" and round == nil then
 		OnboardingService.record(player, "ShopOpened")
+	elseif action == "tutorial_done" and round == nil then
+		DataProfileService.markTutorialDone(player)
+		CustomsRoundService.refresh(player)
 	elseif action == "scan" and type(round) == "number" and round >= 1 and round % 1 == 0 then
 		CustomsRoundService.recordScan(player, round :: number)
 	end
@@ -166,6 +201,13 @@ shopRemote.OnServerEvent:Connect(function(player: Player, actionRaw: unknown, ar
 			DataProfileService.unlockVip(player)
 		end
 		toastRemote:FireClient(player, DataProfileService.equipSkin(player, argRaw :: string, lang))
+	elseif act == "stamp" and SecurityGuard.isSafeShortString(argRaw, 32) then
+		toastRemote:FireClient(player, DataProfileService.equipStamp(player, argRaw :: string, lang))
+	elseif act == "sticker" and SecurityGuard.isSafeShortString(argRaw, 32) then
+		toastRemote:FireClient(player, DataProfileService.equipSticker(player, argRaw :: string, lang))
+	elseif act == "pass_claim" and type(argRaw) == "number" and argRaw % 1 == 0 then
+		local ok, rew = DataProfileService.claimSeasonTier(player, argRaw :: number, MonetizationService.hasGamepass(player, "vip_chief"))
+		toastRemote:FireClient(player, if ok then string.format(Localization.t(lang, "pass_claimed_toast"), argRaw :: number, rew) else Localization.t(lang, "pass_unavailable"))
 	elseif act == "upgrade" and SecurityGuard.isSafeShortString(argRaw, 32) then
 		local ok, msg = DataProfileService.buyUpgrade(player, argRaw :: string, lang)
 		if ok then
@@ -189,6 +231,9 @@ monetizeRemote.OnServerEvent:Connect(function(player: Player, kindRaw: unknown, 
 	if not SecurityGuard.checkRateLimit(player, "monetize", 0.5, 3) then
 		return
 	end
+	if not DataProfileService.isLoaded(player) then
+		return
+	end
 	if SecurityGuard.isSafeShortString(kindRaw, 16) and SecurityGuard.isSafeShortString(keyRaw, 32) then
 		MonetizationService.handleRequest(player, kindRaw :: string, keyRaw :: string)
 	end
@@ -196,6 +241,9 @@ end)
 
 langRemote.OnServerEvent:Connect(function(player: Player, langRaw: unknown)
 	if not SecurityGuard.checkRateLimit(player, "lang", 0.3, 4) then
+		return
+	end
+	if not DataProfileService.isLoaded(player) then
 		return
 	end
 	if langRaw == "en" or langRaw == "vi" then

@@ -7,6 +7,7 @@ local RemoteNames = {
 	SUBMIT_BAG = "SubmitBag",
 	OFFICER_DECISION = "OfficerDecision",
 	INTERROGATE = "Interrogate",
+	SPECIAL_ACTION = "SpecialAction",
 	SWITCH_ROLE = "SwitchRole",
 	ONBOARDING_ACTION = "OnboardingAction",
 	SHOP_ACTION = "ShopAction",

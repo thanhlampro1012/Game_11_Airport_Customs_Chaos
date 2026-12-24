@@ -14,6 +14,7 @@ try {
     Invoke-AirportCheck 'tools/build_roblox_artifacts.py'
     Invoke-AirportCheck 'tools/verify_project.py'
     Invoke-AirportCheck 'tools/test_release.py'
+    Invoke-AirportCheck 'tools/test_comprehensive_audit.py'
     if (-not $Luau) {
         $cli = Get-Command luau -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($cli) { $Luau = $cli.Source }

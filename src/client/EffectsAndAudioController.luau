@@ -123,14 +123,33 @@ function EffectsAndAudioController.isSfxEnabled(): boolean
 end
 
 function EffectsAndAudioController.playApproveStamp()
-	tone(BASS, 1.18, 0.32, 0)
-	tone(SNAP, 0.82, 0.30, 0.045)
+	tone(BASS, 1.18, 0.34, 0)
+	tone(SNAP, 0.82, 0.32, 0.04)
+	tone(PING, 1.62, 0.14, 0.1)
 end
 
 function EffectsAndAudioController.playDetainSiren()
 	for i = 0, 3 do
-		tone(PING, if i % 2 == 0 then 1.26 else 0.82, 0.22, i * 0.16)
+		tone(PING, if i % 2 == 0 then 1.26 else 0.82, 0.24, i * 0.16)
 	end
+	tone(BASS, 0.68, 0.24, 0.02)
+end
+
+function EffectsAndAudioController.playPaChime()
+	tone(PING, 1.18, 0.16, 0)
+	tone(PING, 0.94, 0.15, 0.26)
+end
+
+function EffectsAndAudioController.playK9Bark()
+	tone(BASS, 1.65, 0.26, 0)
+	tone(SNAP, 1.4, 0.18, 0.06)
+	tone(BASS, 1.5, 0.22, 0.18)
+end
+
+function EffectsAndAudioController.playContrabandPop()
+	tone(SNAP, 1.85, 0.28, 0)
+	tone(BUTTON, 1.55, 0.2, 0.05)
+	tone(PING, 1.9, 0.18, 0.12)
 end
 
 function EffectsAndAudioController.playBagScan()
