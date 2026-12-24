@@ -9,10 +9,105 @@ local GuiService = game:GetService("GuiService")
 
 local EffectsAndAudioController = {}
 local sfxEnabled = true
+local bgmVolume = 0.7
+local sfxVolume = 1.0
+local bgmGroup: SoundGroup? = nil
+local sfxGroup: SoundGroup? = nil
+local bgmSound: Sound? = nil
+local clearAudio: () -> ()
 local screen: BasePart? = nil
 local glow: PointLight? = nil
 local baseColor = Color3.new()
 local baseTransparency = 0
+
+local function ensureGroups(): (SoundGroup, SoundGroup)
+	if not bgmGroup or bgmGroup.Parent == nil then
+		local existing = SoundService:FindFirstChild("ACC_BGM")
+		if existing and existing:IsA("SoundGroup") then
+			bgmGroup = existing
+		else
+			local g = Instance.new("SoundGroup")
+			g.Name = "ACC_BGM"
+			g.Volume = bgmVolume
+			g.Parent = SoundService
+			bgmGroup = g
+		end
+	end
+	if not sfxGroup or sfxGroup.Parent == nil then
+		local existing = SoundService:FindFirstChild("ACC_SFX")
+		if existing and existing:IsA("SoundGroup") then
+			sfxGroup = existing
+		else
+			local g = Instance.new("SoundGroup")
+			g.Name = "ACC_SFX"
+			g.Volume = if sfxEnabled then sfxVolume else 0
+			g.Parent = SoundService
+			sfxGroup = g
+		end
+	end
+	return bgmGroup :: SoundGroup, sfxGroup :: SoundGroup
+end
+
+function EffectsAndAudioController.startBgm()
+	local bg, _sg = ensureGroups()
+	bg.Volume = bgmVolume
+	if not bgmSound or bgmSound.Parent == nil then
+		local s = Instance.new("Sound")
+		s.Name = "ACC_AmbientBgm"
+		s.SoundId = "rbxasset://sounds/bass.wav"
+		s.Looped = true
+		s.Volume = 0.16
+		s.PlaybackSpeed = 0.72
+		s.SoundGroup = bg
+		s.Parent = SoundService
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.HighGain = -10
+		eq.MidGain = -3
+		eq.LowGain = 3
+		eq.Parent = s
+		bgmSound = s
+	end
+	local activeBgm = bgmSound
+	if activeBgm and bgmVolume > 0 and not activeBgm.IsPlaying then
+		pcall(function()
+			activeBgm:Play()
+		end)
+	end
+end
+
+function EffectsAndAudioController.getBgmVolume(): number
+	return bgmVolume
+end
+
+function EffectsAndAudioController.setBgmVolume(vol: number)
+	bgmVolume = math.clamp(vol, 0, 1)
+	local bg, _sg = ensureGroups()
+	bg.Volume = bgmVolume
+	local activeBgm = bgmSound
+	if bgmVolume <= 0 then
+		if activeBgm and activeBgm.IsPlaying then
+			activeBgm:Pause()
+		end
+	elseif activeBgm and not activeBgm.IsPlaying then
+		pcall(function()
+			activeBgm:Play()
+		end)
+	end
+end
+
+function EffectsAndAudioController.getSfxVolume(): number
+	return sfxVolume
+end
+
+function EffectsAndAudioController.setSfxVolume(vol: number)
+	sfxVolume = math.clamp(vol, 0, 1)
+	sfxEnabled = sfxVolume > 0
+	local _bg, sg = ensureGroups()
+	sg.Volume = if sfxEnabled then sfxVolume else 0
+	if not sfxEnabled then
+		clearAudio()
+	end
+end
 
 function EffectsAndAudioController.resetXrayGlow()
 	if glow then
@@ -61,7 +156,7 @@ local BASS = "rbxasset://sounds/bass.wav"
 local SNAP = "rbxasset://sounds/snap.wav"
 local BUTTON = "rbxasset://sounds/button.wav"
 
-local function clearAudio()
+clearAudio = function()
 	if audioStep then
 		audioStep:Disconnect()
 		audioStep = nil
@@ -85,10 +180,12 @@ local function advanceAudio(dt: number)
 				table.remove(notes, i)
 			end
 		elseif note.remaining <= 0 then
+			local _bg, sg = ensureGroups()
 			local sound = Instance.new("Sound")
 			sound.SoundId = note.asset
 			sound.PlaybackSpeed = note.pitch
-			sound.Volume = note.volume
+			sound.Volume = note.volume * sfxVolume
+			sound.SoundGroup = sg
 			sound.Parent = SoundService
 			note.sound = sound
 			note.remaining = 1.5 -- Giới hạn cả khi asset không tải được.
@@ -113,6 +210,8 @@ end
 
 function EffectsAndAudioController.setSfxEnabled(enabled: boolean)
 	sfxEnabled = enabled
+	local _bg, sg = ensureGroups()
+	sg.Volume = if enabled then sfxVolume else 0
 	if not enabled then
 		clearAudio()
 	end

@@ -18,6 +18,8 @@ local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local EffectsAndAudioController = require(script.Parent:WaitForChild("EffectsAndAudioController"))
 local XrayVisualizer = require(script.Parent:WaitForChild("XrayVisualizer"))
 local WorldSpectacleController = require(script.Parent:WaitForChild("WorldSpectacleController"))
+local HudLayout = require(script.Parent:WaitForChild("HudLayout"))
+local WaypointController = require(script.Parent:WaitForChild("WaypointController"))
 
 type StatePayload = GameTypes.StatePayload
 type Lang = Localization.Lang
@@ -212,6 +214,54 @@ local function createInterrogation(gui: ScreenGui, deck: Frame, remote: RemoteEv
 	end, popup, bar
 end
 
+local function mkSuitcaseViewport(parent: Instance, spec: GameConfig.Skin): (ViewportFrame, Model)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Preview3D_" .. spec.id
+	vp.Size = UDim2.fromOffset(52, 42)
+	vp.Position = UDim2.fromOffset(2, 5)
+	vp.BackgroundColor3 = Color3.fromRGB(9, 15, 28)
+	vp.Ambient = Color3.fromRGB(220, 224, 238)
+	vp.LightColor = Color3.fromRGB(255, 255, 255)
+	vp.LightDirection = Vector3.new(-1, -1, -1)
+	vp.BorderSizePixel = 0
+	vp.Parent = parent
+	addCorner(vp, 7)
+	addStroke(vp, spec.trim, 1.3)
+
+	local wm = Instance.new("WorldModel")
+	wm.Parent = vp
+	local model = Instance.new("Model")
+	model.Name = "SuitcasePreview"
+
+	local function addPart(name: string, size: Vector3, col: Color3, mat: Enum.Material, offset: CFrame): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = col
+		p.Material = mat
+		p.Anchored = true
+		p.CanCollide = false
+		p.CFrame = offset
+		p.Parent = model
+		return p
+	end
+
+	local body = addPart("Body", Vector3.new(1.5, 1.05, 0.62), spec.color, spec.material, CFrame.new(0, -0.05, 0))
+	addPart("StrapL", Vector3.new(0.16, 1.09, 0.66), spec.trim, Enum.Material.Metal, CFrame.new(-0.42, -0.05, 0))
+	addPart("StrapR", Vector3.new(0.16, 1.09, 0.66), spec.trim, Enum.Material.Metal, CFrame.new(0.42, -0.05, 0))
+	addPart("Handle", Vector3.new(0.56, 0.16, 0.18), spec.trim, Enum.Material.Metal, CFrame.new(0, 0.56, 0))
+	addPart("Clasp", Vector3.new(0.24, 0.16, 0.08), Color3.fromRGB(250, 204, 21), Enum.Material.Metal, CFrame.new(0, 0.24, 0.34))
+	model.PrimaryPart = body
+	model.Parent = wm
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	cam.CFrame = CFrame.lookAt(Vector3.new(1.65, 0.85, 2.05), Vector3.new(0, 0.02, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	return vp, model
+end
+
 local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject }, remote: RemoteEvent)
 	local pages = { store }
 	local tabs: { TextButton } = {}
@@ -287,17 +337,18 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 	end
 
 	local hdrSkins = makeSectionHeader(pages[2], 0)
+	local skinPreviewModels: { Model } = {}
 	for i, spec in ipairs(GameConfig.SKINS) do
-		local button = mkBtn(pages[2], "Skin_" .. spec.id, "", UDim2.new(1, -10, 0, 48), UDim2.new(), Color3.fromRGB(30, 41, 59))
+		local row = Instance.new("Frame")
+		row.Name = "SkinRow_" .. spec.id
+		row.Size = UDim2.new(1, -10, 0, 52)
+		row.BackgroundTransparency = 1
+		row.LayoutOrder = i
+		row.Parent = pages[2]
+		local _vp, sModel = mkSuitcaseViewport(row, spec)
+		table.insert(skinPreviewModels, sModel)
+		local button = mkBtn(row, "Skin_" .. spec.id, "", UDim2.new(1, -60, 0, 48), UDim2.fromOffset(58, 2), Color3.fromRGB(30, 41, 59))
 		button.TextWrapped = true
-		button.LayoutOrder = i
-		local sample = Instance.new("Frame")
-		sample.Size = UDim2.new(0, 8, 1, -12)
-		sample.Position = UDim2.fromOffset(5, 6)
-		sample.BackgroundColor3 = spec.color
-		sample.Parent = button
-		addCorner(sample, 4)
-		addStroke(sample, spec.trim, 1)
 		button.MouseButton1Click:Connect(function()
 			if shop.Visible and pages[2].Visible then
 				remote:FireServer("skin", spec.id)
@@ -443,7 +494,7 @@ local function shopTabs(shop: Frame, store: ScrollingFrame, footer: { GuiObject 
 				passButtons[i].BackgroundColor3 = Color3.fromRGB(30, 41, 59)
 			end
 		end
-	end
+	end, skinPreviewModels, pages[2]
 end
 
 function HudController.init(remotes: ClientRemotes)
@@ -492,7 +543,7 @@ function HudController.init(remotes: ClientRemotes)
 	local btnSwap = mkBtn(top, "SwapBtn", Localization.t(lang, "btn_swap_role"), UDim2.new(), UDim2.new(), Color3.fromRGB(67, 56, 202))
 	local btnLang = mkBtn(top, "LangBtn", string.upper(lang), UDim2.new(), UDim2.new(), Color3.fromRGB(51, 65, 85))
 	local btnSfx = mkBtn(top, "SfxBtn", Localization.t(lang, "btn_sfx_on"), UDim2.new(), UDim2.new(), Color3.fromRGB(51, 65, 85))
-	local btnHelp = mkBtn(top, "HelpBtn", Localization.t(lang, "btn_help"), UDim2.new(), UDim2.new(), Color3.fromRGB(71, 85, 105))
+	local btnHelp = mkBtn(top, "HelpBtn", Localization.t(lang, "btn_settings"), UDim2.new(), UDim2.new(), Color3.fromRGB(71, 85, 105))
 	local btnShop = mkBtn(top, "ShopBtn", Localization.t(lang, "btn_shop"), UDim2.new(), UDim2.new(), Color3.fromRGB(146, 64, 14))
 
 	local toast = Instance.new("TextLabel")
@@ -592,8 +643,10 @@ function HudController.init(remotes: ClientRemotes)
 	addTextLimit(queueLabel, 9, 13)
 	local shop = Instance.new("Frame")
 	local helpModal = Instance.new("Frame")
+	local settingsModal = Instance.new("Frame")
+	local titleCard = Instance.new("Frame")
 	local function menuOpen(): boolean
-		return shop.Visible or helpModal.Visible
+		return shop.Visible or helpModal.Visible or settingsModal.Visible
 	end
 	local updateInterrogation, replyPopup, questionBar = createInterrogation(gui, deck, remotes.interrogate, menuOpen)
 	local function gameplayBlocked(): boolean
@@ -665,6 +718,11 @@ function HudController.init(remotes: ClientRemotes)
 
 	local function resizeHud()
 		local size = gui.AbsoluteSize
+		local L = HudLayout.compute(size.X, size.Y, UserInputService.TouchEnabled, 0)
+		shop.Size = UDim2.fromOffset(L.shopModal.w, L.shopModal.h)
+		settingsModal.Size = UDim2.fromOffset(L.settingsModal.w, L.settingsModal.h)
+		helpModal.Size = UDim2.fromOffset(L.helpModal.w, L.helpModal.h)
+		titleCard.Size = UDim2.fromOffset(L.titleCard.w, L.titleCard.h)
 		local compact = size.X < 720
 		split = size.Y < 480 and size.X >= 500
 		local center = if split then 0.20 else 0.5
@@ -997,7 +1055,7 @@ function HudController.init(remotes: ClientRemotes)
 		end
 	end)
 
-	local updateTabs = shopTabs(shop, listScroll, { codeInput, btnRedeem, btnDaily, btnQuest }, remotes.shopAction)
+	local updateTabs, skinPreviewModels, skinsPage = shopTabs(shop, listScroll, { codeInput, btnRedeem, btnDaily, btnQuest }, remotes.shopAction)
 	updateTabs(lang, nil)
 
 	-- Help Modal song ngữ EN/VI
@@ -1031,6 +1089,188 @@ function HudController.init(remotes: ClientRemotes)
 	local btnCloseHelp = mkBtn(helpModal, "CloseHelp", Localization.t(lang, "btn_close"), UDim2.new(0.35, -16, 0, 34), UDim2.new(0.65, 4, 1, -44), Color3.fromRGB(51, 65, 85))
 	btnCloseHelp.MouseButton1Click:Connect(function()
 		helpModal.Visible = false
+	end)
+
+	settingsModal.Name = "SettingsModal"
+	settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	settingsModal.Position = UDim2.fromScale(0.5, 0.5)
+	settingsModal.Size = UDim2.new(0.92, 0, 0, 320)
+	settingsModal.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	settingsModal.Visible = false
+	settingsModal.ZIndex = 16
+	settingsModal.Active = true
+	settingsModal.Parent = gui
+	addCorner(settingsModal, 14)
+	addStroke(settingsModal, Color3.fromRGB(56, 189, 248), 2)
+	local stmax = Instance.new("UISizeConstraint")
+	stmax.MaxSize = Vector2.new(390, 326)
+	stmax.Parent = settingsModal
+
+	local setHeader = Instance.new("TextLabel")
+	setHeader.Size = UDim2.new(0.66, 0, 0, 30)
+	setHeader.Position = UDim2.fromOffset(14, 10)
+	setHeader.BackgroundTransparency = 1
+	setHeader.TextColor3 = Color3.fromRGB(125, 211, 252)
+	setHeader.Font = Enum.Font.GothamBold
+	setHeader.TextScaled = true
+	setHeader.TextXAlignment = Enum.TextXAlignment.Left
+	setHeader.ZIndex = 17
+	setHeader.Text = Localization.t(lang, "settings_title")
+	setHeader.Parent = settingsModal
+	addTextLimit(setHeader, 11, 16)
+
+	local btnCloseSet = mkBtn(settingsModal, "CloseSettings", Localization.t(lang, "btn_close"), UDim2.new(0, 76, 0, 40), UDim2.new(1, -88, 0, 6), Color3.fromRGB(185, 28, 28))
+	btnCloseSet.ZIndex = 17
+	local btnSetLang = mkBtn(settingsModal, "SetLangBtn", "", UDim2.new(1, -28, 0, 44), UDim2.fromOffset(14, 52), Color3.fromRGB(51, 65, 85))
+	btnSetLang.ZIndex = 17
+	local btnSetBgm = mkBtn(settingsModal, "SetBgmBtn", "", UDim2.new(1, -28, 0, 44), UDim2.fromOffset(14, 104), Color3.fromRGB(30, 41, 59))
+	btnSetBgm.ZIndex = 17
+	local btnSetSfx = mkBtn(settingsModal, "SetSfxBtn", "", UDim2.new(1, -28, 0, 44), UDim2.fromOffset(14, 156), Color3.fromRGB(30, 41, 59))
+	btnSetSfx.ZIndex = 17
+	local btnSetMotion = mkBtn(settingsModal, "SetMotionBtn", "", UDim2.new(1, -28, 0, 44), UDim2.fromOffset(14, 208), Color3.fromRGB(67, 56, 202))
+	btnSetMotion.ZIndex = 17
+	local btnSetHelp = mkBtn(settingsModal, "SetHelpBtn", Localization.t(lang, "settings_help"), UDim2.new(1, -28, 0, 44), UDim2.fromOffset(14, 260), Color3.fromRGB(14, 116, 144))
+	btnSetHelp.ZIndex = 17
+
+	local function refreshSettingsTexts()
+		setHeader.Text = Localization.t(lang, "settings_title")
+		btnCloseSet.Text = Localization.t(lang, "btn_close")
+		btnSetLang.Text = Localization.t(lang, "settings_lang") .. ": " .. string.upper(lang)
+		btnSetBgm.Text = Localization.t(lang, "settings_bgm") .. ": " .. tostring(math.floor(EffectsAndAudioController.getBgmVolume() * 100 + 0.5)) .. "%"
+		local sfxPct = if EffectsAndAudioController.isSfxEnabled() then math.floor(EffectsAndAudioController.getSfxVolume() * 100 + 0.5) else 0
+		btnSetSfx.Text = Localization.t(lang, "settings_sfx") .. ": " .. tostring(sfxPct) .. "%"
+		btnSetMotion.Text = Localization.t(lang, "settings_motion") .. ": " .. Localization.t(lang, if EffectsAndAudioController.isMotionReduced() then "opt_on" else "opt_off")
+		btnSetHelp.Text = Localization.t(lang, "settings_help")
+		btnHelp.Text = Localization.t(lang, "btn_settings")
+		btnSfx.Text = if EffectsAndAudioController.isSfxEnabled() then Localization.t(lang, "btn_sfx_on") else Localization.t(lang, "btn_sfx_off")
+	end
+	refreshSettingsTexts()
+
+	local function stepVol(cur: number): number
+		if cur > 0.85 then
+			return 0.7
+		elseif cur > 0.55 then
+			return 0.4
+		elseif cur > 0.1 then
+			return 0.0
+		end
+		return 1.0
+	end
+
+	btnCloseSet.Activated:Connect(function()
+		settingsModal.Visible = false
+	end)
+	btnSetBgm.Activated:Connect(function()
+		EffectsAndAudioController.setBgmVolume(stepVol(EffectsAndAudioController.getBgmVolume()))
+		refreshSettingsTexts()
+	end)
+	btnSetSfx.Activated:Connect(function()
+		EffectsAndAudioController.setSfxVolume(stepVol(EffectsAndAudioController.getSfxVolume()))
+		EffectsAndAudioController.playBagScan()
+		refreshSettingsTexts()
+	end)
+	btnSetHelp.Activated:Connect(function()
+		settingsModal.Visible = false
+		helpModal.Visible = true
+	end)
+
+	local profileLoaded = false
+	local titleDismissed = false
+	local titleOpenedAt = os.clock()
+
+	local titleOverlay = Instance.new("Frame")
+	titleOverlay.Name = "TitleOverlay"
+	titleOverlay.Size = UDim2.fromScale(1, 1)
+	titleOverlay.BackgroundColor3 = Color3.fromRGB(9, 15, 28)
+	titleOverlay.BackgroundTransparency = 0.28
+	titleOverlay.BorderSizePixel = 0
+	titleOverlay.ZIndex = 60
+	titleOverlay.Parent = gui
+
+	titleCard.Name = "TitleCard"
+	titleCard.AnchorPoint = Vector2.new(0.5, 0.5)
+	titleCard.Position = UDim2.fromScale(0.5, 0.5)
+	titleCard.Size = UDim2.new(0.9, 0, 0, 256)
+	titleCard.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+	titleCard.BackgroundTransparency = 0.06
+	titleCard.ZIndex = 61
+	titleCard.Parent = titleOverlay
+	addCorner(titleCard, 16)
+	addStroke(titleCard, Color3.fromRGB(56, 189, 248), 2)
+	local tcmax = Instance.new("UISizeConstraint")
+	tcmax.MaxSize = Vector2.new(420, 260)
+	tcmax.Parent = titleCard
+
+	local lblTitleName = Instance.new("TextLabel")
+	lblTitleName.Size = UDim2.new(1, -28, 0, 44)
+	lblTitleName.Position = UDim2.fromOffset(14, 20)
+	lblTitleName.BackgroundTransparency = 1
+	lblTitleName.TextColor3 = Color3.fromRGB(250, 204, 21)
+	lblTitleName.Font = Enum.Font.GothamBlack
+	lblTitleName.TextScaled = true
+	lblTitleName.ZIndex = 62
+	lblTitleName.Text = Localization.t(lang, "title_name")
+	lblTitleName.Parent = titleCard
+	addTextLimit(lblTitleName, 16, 26)
+
+	local lblTitleSub = Instance.new("TextLabel")
+	lblTitleSub.Size = UDim2.new(1, -32, 0, 44)
+	lblTitleSub.Position = UDim2.fromOffset(16, 68)
+	lblTitleSub.BackgroundTransparency = 1
+	lblTitleSub.TextColor3 = Color3.fromRGB(203, 213, 225)
+	lblTitleSub.Font = Enum.Font.GothamMedium
+	lblTitleSub.TextWrapped = true
+	lblTitleSub.TextScaled = true
+	lblTitleSub.ZIndex = 62
+	lblTitleSub.Text = Localization.t(lang, "title_sub")
+	lblTitleSub.Parent = titleCard
+	addTextLimit(lblTitleSub, 11, 14)
+
+	local lblTitleStatus = Instance.new("TextLabel")
+	lblTitleStatus.Size = UDim2.new(1, -32, 0, 24)
+	lblTitleStatus.Position = UDim2.fromOffset(16, 118)
+	lblTitleStatus.BackgroundTransparency = 1
+	lblTitleStatus.TextColor3 = Color3.fromRGB(56, 189, 248)
+	lblTitleStatus.Font = Enum.Font.GothamBold
+	lblTitleStatus.TextScaled = true
+	lblTitleStatus.ZIndex = 62
+	lblTitleStatus.Text = Localization.t(lang, "title_loading")
+	lblTitleStatus.Parent = titleCard
+	addTextLimit(lblTitleStatus, 10, 14)
+
+	local btnPlayTitle = mkBtn(titleCard, "PlayBtn", Localization.t(lang, "btn_play"), UDim2.new(0.62, 0, 0, 46), UDim2.new(0.19, 0, 0, 150), Color3.fromRGB(71, 85, 105))
+	btnPlayTitle.ZIndex = 62
+	local btnTitleLang = mkBtn(titleCard, "TitleLangBtn", Localization.t(lang, "title_lang_btn"), UDim2.new(0.48, 0, 0, 40), UDim2.new(0.26, 0, 0, 204), Color3.fromRGB(51, 65, 85))
+	btnTitleLang.ZIndex = 62
+
+	local function refreshTitleTexts()
+		local ready = profileLoaded or (os.clock() - titleOpenedAt >= 5)
+		lblTitleName.Text = Localization.t(lang, "title_name")
+		lblTitleSub.Text = Localization.t(lang, "title_sub")
+		lblTitleStatus.Text = Localization.t(lang, if ready then "title_ready" else "title_loading")
+		lblTitleStatus.TextColor3 = if ready then Color3.fromRGB(74, 222, 128) else Color3.fromRGB(56, 189, 248)
+		btnPlayTitle.Text = Localization.t(lang, "btn_play")
+		btnPlayTitle.BackgroundColor3 = if ready then Color3.fromRGB(21, 115, 65) else Color3.fromRGB(71, 85, 105)
+		btnTitleLang.Text = Localization.t(lang, "title_lang_btn")
+	end
+	refreshTitleTexts()
+	top.Visible = false
+	deck.Visible = false
+	btnPlayTitle.Activated:Connect(function()
+		if not profileLoaded and (os.clock() - titleOpenedAt) < 5 then
+			return
+		end
+		titleDismissed = true
+		titleOverlay.Visible = false
+		top.Visible = true
+		deck.Visible = true
+		EffectsAndAudioController.startBgm()
+		EffectsAndAudioController.playPaChime()
+	end)
+	task.delay(5.2, function()
+		if not titleDismissed and titleOverlay.Parent then
+			refreshTitleTexts()
+		end
 	end)
 
 	local stamp = Instance.new("Frame")
@@ -1288,12 +1528,17 @@ function HudController.init(remotes: ClientRemotes)
 		local reduced = EffectsAndAudioController.isMotionReduced()
 		btnMotion.Text = if reduced then Localization.t(lang, "motion_reduced") else Localization.t(lang, "motion_full")
 		btnMotion.BackgroundColor3 = if reduced then Color3.fromRGB(15, 105, 98) else Color3.fromRGB(30, 58, 138)
+		btnSetMotion.Text = Localization.t(lang, "settings_motion") .. ": " .. Localization.t(lang, if reduced then "opt_on" else "opt_off")
 		if reduced then
 			stopScan()
 		end
 	end
 	refreshMotion()
 	btnMotion.MouseButton1Click:Connect(function()
+		EffectsAndAudioController.setReduceMotion(not EffectsAndAudioController.isMotionReduced())
+		refreshMotion()
+	end)
+	btnSetMotion.Activated:Connect(function()
 		EffectsAndAudioController.setReduceMotion(not EffectsAndAudioController.isMotionReduced())
 		refreshMotion()
 	end)
@@ -1624,6 +1869,7 @@ function HudController.init(remotes: ClientRemotes)
 		end
 		stopScan()
 		helpModal.Visible = false
+		settingsModal.Visible = false
 		if shop.Visible then
 			hideShop()
 		else
@@ -1649,9 +1895,23 @@ function HudController.init(remotes: ClientRemotes)
 			toggleShop()
 		end
 	end)
+	local previewSpinAngle = 0
+	local previewConn = RunService.RenderStepped:Connect(function(dt: number)
+		if shop.Visible and skinsPage.Visible and not EffectsAndAudioController.isMotionReduced() then
+			previewSpinAngle += dt * 1.15
+			local rotCf = CFrame.new(0, -0.05, 0) * CFrame.Angles(0, previewSpinAngle, 0)
+			for _, m in ipairs(skinPreviewModels) do
+				if m.Parent then
+					m:PivotTo(rotCf)
+				end
+			end
+		end
+	end)
 	-- Không chiếm phím Tab để giữ nguyên PlayerList mặc định của Roblox.
 	gui.Destroying:Connect(function()
 		keyboard:Disconnect()
+		previewConn:Disconnect()
+		WaypointController.cleanup()
 		WorldSpectacleController.clear()
 	end)
 
@@ -1661,17 +1921,20 @@ function HudController.init(remotes: ClientRemotes)
 		end
 		stopScan()
 		hideShop()
-		helpModal.Visible = not helpModal.Visible
+		helpModal.Visible = false
+		settingsModal.Visible = not settingsModal.Visible
+		if settingsModal.Visible then
+			refreshSettingsTexts()
+		end
 	end)
 	btnSfx.MouseButton1Click:Connect(function()
 		local nxt = not EffectsAndAudioController.isSfxEnabled()
 		EffectsAndAudioController.setSfxEnabled(nxt)
-		btnSfx.Text = if nxt then Localization.t(lang, "btn_sfx_on") else Localization.t(lang, "btn_sfx_off")
+		refreshSettingsTexts()
 	end)
-	btnLang.MouseButton1Click:Connect(function()
+	local function switchLanguage()
 		lang = if lang == "en" then "vi" else "en"
 		btnLang.Text = string.upper(lang)
-		btnSfx.Text = if EffectsAndAudioController.isSfxEnabled() then Localization.t(lang, "btn_sfx_on") else Localization.t(lang, "btn_sfx_off")
 		shopHeader.Text = Localization.t(lang, "btn_shop")
 		closeShop.Text = Localization.t(lang, "btn_close")
 		btnRedeem.Text = Localization.t(lang, "btn_redeem")
@@ -1679,7 +1942,6 @@ function HudController.init(remotes: ClientRemotes)
 		for _, refreshLabel in pairs(offerLabels) do
 			refreshLabel()
 		end
-		btnHelp.Text = Localization.t(lang, "btn_help")
 		codeInput.PlaceholderText = Localization.t(lang, "gift_placeholder")
 		btnSwap.Text = Localization.t(lang, "btn_swap_role")
 		btnShop.Text = Localization.t(lang, "btn_shop")
@@ -1692,6 +1954,8 @@ function HudController.init(remotes: ClientRemotes)
 		tutSkip.Text = Localization.t(lang, "tutorial_skip")
 		saveBanner.Text = Localization.t(lang, "save_warning")
 		refreshMotion()
+		refreshSettingsTexts()
+		refreshTitleTexts()
 		if stamp.Visible and lastState then
 			labelStamp(lastState.verdict == "detained", lastState.playerData.equippedStamp)
 		end
@@ -1707,7 +1971,10 @@ function HudController.init(remotes: ClientRemotes)
 			end
 		end
 		remotes.setLanguage:FireServer(lang)
-	end)
+	end
+	btnLang.MouseButton1Click:Connect(switchLanguage)
+	btnSetLang.Activated:Connect(switchLanguage)
+	btnTitleLang.Activated:Connect(switchLanguage)
 
 	-- Chỉ xử lý âm thanh khi nhận gói mới. Đổi ngôn ngữ không phát lại hiệu ứng.
 	local lastCueTimer = -1
@@ -1756,7 +2023,14 @@ function HudController.init(remotes: ClientRemotes)
 	local stateConnection = remotes.stateSync.OnClientEvent:Connect(function(payload: unknown)
 		local st = payload :: StatePayload
 		local previous = lastState
+		if not profileLoaded then
+			profileLoaded = true
+			if not titleDismissed then
+				refreshTitleTexts()
+			end
+		end
 		applyState(st)
+		WaypointController.update(st, lang)
 		playStateEffects(st, previous)
 	end)
 

@@ -169,6 +169,20 @@
                   ]
                 },
                 {
+                  "name": "HudLayout",
+                  "className": "ModuleScript",
+                  "filePaths": [
+                    "src/client/HudLayout.luau"
+                  ]
+                },
+                {
+                  "name": "WaypointController",
+                  "className": "ModuleScript",
+                  "filePaths": [
+                    "src/client/WaypointController.luau"
+                  ]
+                },
+                {
                   "name": "WorldSpectacleController",
                   "className": "ModuleScript",
                   "filePaths": [
