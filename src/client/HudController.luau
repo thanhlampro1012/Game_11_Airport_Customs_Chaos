@@ -1184,6 +1184,7 @@ function HudController.init(remotes: ClientRemotes)
 	titleOverlay.BackgroundColor3 = Color3.fromRGB(9, 15, 28)
 	titleOverlay.BackgroundTransparency = 0.28
 	titleOverlay.BorderSizePixel = 0
+	titleOverlay.Active = true
 	titleOverlay.ZIndex = 60
 	titleOverlay.Parent = gui
 
