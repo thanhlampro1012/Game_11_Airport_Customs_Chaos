@@ -48,23 +48,26 @@ local function ensureGroups(): (SoundGroup, SoundGroup)
 	return bgmGroup :: SoundGroup, sfxGroup :: SoundGroup
 end
 
+local BGM_ASSET_ID = 0 -- Điền Audio Asset ID khi đã upload nhạc nền sân bay
+
 function EffectsAndAudioController.startBgm()
 	local bg, _sg = ensureGroups()
 	bg.Volume = bgmVolume
+	if BGM_ASSET_ID <= 0 then
+		if bgmSound and bgmSound.IsPlaying then
+			bgmSound:Stop()
+		end
+		return
+	end
 	if not bgmSound or bgmSound.Parent == nil then
 		local s = Instance.new("Sound")
 		s.Name = "ACC_AmbientBgm"
-		s.SoundId = "rbxasset://sounds/bass.wav"
+		s.SoundId = "rbxassetid://" .. tostring(BGM_ASSET_ID)
 		s.Looped = true
 		s.Volume = 0.16
-		s.PlaybackSpeed = 0.72
+		s.PlaybackSpeed = 1.0
 		s.SoundGroup = bg
 		s.Parent = SoundService
-		local eq = Instance.new("EqualizerSoundEffect")
-		eq.HighGain = -10
-		eq.MidGain = -3
-		eq.LowGain = 3
-		eq.Parent = s
 		bgmSound = s
 	end
 	local activeBgm = bgmSound
@@ -184,7 +187,8 @@ local function advanceAudio(dt: number)
 			local sound = Instance.new("Sound")
 			sound.SoundId = note.asset
 			sound.PlaybackSpeed = note.pitch
-			sound.Volume = note.volume * sfxVolume
+			-- SoundGroup (sg.Volume = sfxVolume) đã tự nhân âm lượng SFX, không nhân thêm lần 2 tránh sfxVolume^2
+			sound.Volume = note.volume
 			sound.SoundGroup = sg
 			sound.Parent = SoundService
 			note.sound = sound

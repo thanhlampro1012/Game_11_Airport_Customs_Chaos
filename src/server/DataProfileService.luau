@@ -4,13 +4,20 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Localization = require(Shared:WaitForChild("Localization"))
 
+export type SessionLock = {
+	jobId: string,
+	lockedAt: number,
+}
+
 export type StoredProfile = {
 	revision: number,
+	sessionLock: SessionLock?,
 	coins: number,
 	ownedSkins: { [string]: boolean },
 	equippedSkin: string,
@@ -40,6 +47,16 @@ export type StoredProfile = {
 local DataProfileService = {}
 local DATASTORE_NAME = "AirportCustomsChaos_LIVE_v1"
 local RECEIPT_LIMIT = 50
+local SESSION_LOCK_TTL_SEC = 300
+local CURRENT_JOB_ID: string = (function()
+	local ok, jid = pcall(function()
+		return game.JobId
+	end)
+	if ok and type(jid) == "string" and #jid > 0 then
+		return jid
+	end
+	return "job_" .. tostring(os.time()) .. "_" .. tostring(math.floor(os.clock() * 1000000)) .. "_" .. tostring(math.random(100000, 999999))
+end)()
 local closing = false
 local started = false
 local departing: { [number]: boolean } = {}
@@ -47,8 +64,24 @@ local sessions: { [number]: Player } = {}
 local profiles: { [number]: StoredProfile } = {}
 local dirty: { [number]: boolean } = {}
 local writable: { [number]: boolean } = {}
+local lockHeld: { [number]: boolean } = {}
 local processing: { [number]: boolean } = {}
+local activeSaves = 0
 local store: DataStore? = nil
+
+local function isForeignLockActive(rawLock: unknown, nowSec: number): boolean
+	if type(rawLock) ~= "table" then
+		return false
+	end
+	local tbl = rawLock :: { [string]: unknown }
+	local lockJob = tbl.jobId
+	local lockedAt = tbl.lockedAt
+	return type(lockJob) == "string"
+		and lockJob ~= ""
+		and lockJob ~= CURRENT_JOB_ID
+		and type(lockedAt) == "number"
+		and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC
+end
 
 local function defaultProfile(): StoredProfile
 	return {
@@ -197,9 +230,36 @@ function DataProfileService.loadPlayer(player: Player): StoredProfile
 	local p = defaultProfile()
 	local migrate = false
 	if store then
-		local ok, raw = pcall(function()
-			return (store :: DataStore):GetAsync("u_" .. tostring(player.UserId))
-		end)
+		local ok = false
+		local raw: unknown = nil
+		local foreignLocked = false
+		for attempt = 1, 3 do
+			foreignLocked = false
+			local callOk, callRes = pcall(function()
+				return (store :: DataStore):GetAsync("u_" .. tostring(player.UserId))
+			end)
+			ok = callOk
+			raw = callRes
+			-- GetAsync có thể hoàn tất sau khi cùng UserId đã vào phiên khác.
+			if sessions[id] ~= player then
+				return p
+			end
+			if not ok or type(raw) ~= "table" then
+				break
+			end
+			local rawTbl = raw :: { [string]: unknown }
+			if not isForeignLockActive(rawTbl.sessionLock, os.time()) then
+				break
+			end
+			foreignLocked = true
+			if attempt == 3 then
+				break
+			end
+			task.wait(0.5 * attempt)
+			if sessions[id] ~= player then
+				return p
+			end
+		end
 		-- GetAsync có thể hoàn tất sau khi cùng UserId đã vào phiên khác.
 		if sessions[id] ~= player then
 			return p
@@ -208,7 +268,7 @@ function DataProfileService.loadPlayer(player: Player): StoredProfile
 		if loaded then
 			return loaded
 		end
-		writable[id] = ok and (raw == nil or type(raw) == "table")
+		writable[id] = ok and not foreignLocked and (raw == nil or type(raw) == "table")
 		if ok and type(raw) == "table" then
 			local tbl = raw :: { [string]: unknown }
 			if type(tbl.ownedSkins) == "table" then
@@ -315,7 +375,17 @@ function DataProfileService.loadPlayer(player: Player): StoredProfile
 end
 
 function DataProfileService.get(player: Player): StoredProfile
-	local p = profiles[player.UserId] or DataProfileService.loadPlayer(player)
+	local existing = profiles[player.UserId]
+	if existing then
+		refreshQuestDay(existing)
+		return existing
+	end
+	if player.Parent == nil then
+		local ephemeral = defaultProfile()
+		refreshQuestDay(ephemeral)
+		return ephemeral
+	end
+	local p = DataProfileService.loadPlayer(player)
 	refreshQuestDay(p)
 	return p
 end
@@ -550,6 +620,9 @@ local function currentLedger(expected: { string }, old: unknown, revision: numbe
 		return false
 	end
 	local tbl = old :: { [string]: unknown }
+	if isForeignLockActive(tbl.sessionLock, os.time()) then
+		return false
+	end
 	-- Hai phiên có thể có cùng biên lai nhưng số dư hoặc nâng cấp khác nhau.
 	if (tbl.revision or 0) ~= revision then
 		return false
@@ -581,7 +654,9 @@ function DataProfileService.grantProduct(player: Player, purchaseId: string, coi
 		return true, false
 	end
 	processing[id] = true
+	activeSaves += 1
 	local snap = snapshot(p)
+	snap.sessionLock = { jobId = CURRENT_JOB_ID, lockedAt = os.time() }
 	if #snap.recentReceipts >= RECEIPT_LIMIT then
 		table.remove(snap.recentReceipts, 1)
 	end
@@ -606,6 +681,7 @@ function DataProfileService.grantProduct(player: Player, purchaseId: string, coi
 			return if currentLedger(p.recentReceipts, old, p.revision) then snap else nil
 		end)
 	end)
+	activeSaves = math.max(0, activeSaves - 1)
 	processing[id] = nil
 	if ok and result == nil and not duplicate then
 		writable[id] = false
@@ -613,6 +689,7 @@ function DataProfileService.grantProduct(player: Player, purchaseId: string, coi
 	if not ok or result == nil then
 		return ok and duplicate, false
 	end
+	lockHeld[id] = true
 	p.revision = snap.revision
 	p.recentReceipts = snap.recentReceipts
 	if bailout then
@@ -637,6 +714,7 @@ local function forget(userId: number)
 	profiles[userId] = nil
 	writable[userId] = nil
 	dirty[userId] = nil
+	lockHeld[userId] = nil
 	departing[userId] = nil
 end
 
@@ -646,18 +724,25 @@ function DataProfileService.savePlayer(userId: number): boolean
 	end
 	local ds = store
 	local p = profiles[userId]
-	if not p or not ds or not writable[userId] or not dirty[userId] then
+	local releasing = closing or departing[userId] == true
+	if not p or not ds or not writable[userId] then
+		return true
+	end
+	if not dirty[userId] and not (releasing and lockHeld[userId]) then
 		return true
 	end
 	local snap = snapshot(p)
+	snap.sessionLock = if releasing then nil else { jobId = CURRENT_JOB_ID, lockedAt = os.time() }
 	-- Nếu game thay đổi dữ liệu trong lúc ghi, cờ dirty sẽ được bật lại.
 	dirty[userId] = false
 	processing[userId] = true
+	activeSaves += 1
 	local ok, result = pcall(function()
 		return ds:UpdateAsync("u_" .. tostring(userId), function(old: unknown)
 			return if currentLedger(snap.recentReceipts, old, p.revision) then snap else nil
 		end)
 	end)
+	activeSaves = math.max(0, activeSaves - 1)
 	processing[userId] = nil
 	-- Callback từ chối phiên bản cũ. Không thử ghi lại mãi hoặc tính thêm phí.
 	if ok and result == nil then
@@ -667,6 +752,7 @@ function DataProfileService.savePlayer(userId: number): boolean
 		dirty[userId] = true
 		return false
 	end
+	lockHeld[userId] = not releasing
 	p.revision = snap.revision
 	-- Khi chơi tiếp, thay đổi mới sẽ được lưu ở chu kỳ sau.
 	return not dirty[userId] or (not closing and not departing[userId])
@@ -698,8 +784,9 @@ function DataProfileService.init()
 		return
 	end
 	started = true
+	local storeName = if RunService:IsStudio() then "AirportCustomsChaos_STUDIO_v1" else DATASTORE_NAME
 	local ok, ds = pcall(function()
-		return DataStoreService:GetDataStore(DATASTORE_NAME)
+		return DataStoreService:GetDataStore(storeName)
 	end)
 	if not ok then
 		return
@@ -724,9 +811,9 @@ function DataProfileService.saveAllActive()
 	closing = true
 	local deadline = os.clock() + 25
 	local pending = 0
-	-- Chờ cả hồ sơ đang ghi và người vừa rời game. Mỗi người có luồng riêng.
+	-- Chờ cả hồ sơ đang ghi, đang giữ SessionLock và người vừa rời game. Mỗi người có luồng riêng.
 	for id in pairs(profiles) do
-		if processing[id] or (dirty[id] and writable[id]) then
+		if processing[id] or ((dirty[id] or lockHeld[id]) and writable[id]) then
 			pending += 1
 			task.spawn(function()
 				local ok, err = pcall(flush, id, 3)
@@ -738,6 +825,9 @@ function DataProfileService.saveAllActive()
 		end
 	end
 	while pending > 0 and os.clock() < deadline do
+		task.wait(0.05)
+	end
+	while activeSaves > 0 and os.clock() < deadline do
 		task.wait(0.05)
 	end
 	if pending > 0 then

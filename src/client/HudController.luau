@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DestinationConfig = require(Shared:WaitForChild("DestinationConfig"))
@@ -810,18 +811,20 @@ function HudController.init(remotes: ClientRemotes)
 	local jailHitBtn = mkBtn(deck, "JailBreakBtn", "", UDim2.new(1, -16, 0, 36), UDim2.new(0, 8, 0, 84), Color3.fromRGB(21, 115, 65))
 	jailHitBtn.Visible = false
 	local jailCursorPos = 0.5
-	local jailCursorDir = 1
-	local jailAnimConn = RunService.PreRender:Connect(function(dt: number)
+	local jailStartedAt = 0.0
+	local jailAnimConn = RunService.PreRender:Connect(function(_dt: number)
 		if not jailBar.Visible then
 			return
 		end
-		jailCursorPos += dt * 1.15 * jailCursorDir
-		if jailCursorPos >= 0.96 then
-			jailCursorPos = 0.96
-			jailCursorDir = -1
-		elseif jailCursorPos <= 0.04 then
-			jailCursorPos = 0.04
-			jailCursorDir = 1
+		-- Đồng bộ pha tuyệt đối theo Workspace:GetServerTimeNow() (không trôi pha FPS, không lệch RTT một chiều)
+		local elapsed = math.max(0, Workspace:GetServerTimeNow() - jailStartedAt)
+		local wavePhase = elapsed % 2.0
+		if wavePhase <= 0.5 then
+			jailCursorPos = 0.5 + 0.92 * wavePhase
+		elseif wavePhase <= 1.5 then
+			jailCursorPos = 0.96 - 0.92 * (wavePhase - 0.5)
+		else
+			jailCursorPos = 0.04 + 0.92 * (wavePhase - 1.5)
 		end
 		jailCursor.Position = UDim2.fromScale(jailCursorPos, 0.5)
 	end)
@@ -1804,6 +1807,13 @@ function HudController.init(remotes: ClientRemotes)
 				banner.Text = string.format(Localization.t(lang, "pack_hint"), #selectedPack)
 			end
 			local showMini = jailed and st.playerData.jailHits < GameConfig.JAIL_MINI_MAX_HITS
+			if showMini then
+				if type(st.playerData.jailStartedAt) == "number" then
+					jailStartedAt = st.playerData.jailStartedAt
+				elseif not jailBar.Visible then
+					jailStartedAt = Workspace:GetServerTimeNow()
+				end
+			end
 			jailBar.Visible = showMini
 			jailHitBtn.Visible = showMini
 			packList.Visible = st.playerData.role == "SMUGGLER" and not showMini
@@ -1885,7 +1895,7 @@ function HudController.init(remotes: ClientRemotes)
 		return UserInputService:GetFocusedTextBox() ~= nil or GuiService.MenuIsOpen
 	end
 	local keyboard = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed or input.UserInputType ~= Enum.UserInputType.Keyboard or typingOrMenu() then
+		if processed or input.UserInputType ~= Enum.UserInputType.Keyboard or typingOrMenu() or titleOverlay.Visible then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Q then

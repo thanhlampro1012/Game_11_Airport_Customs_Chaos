@@ -155,7 +155,8 @@ local function publish(board: Board, id: number, row: Score)
 end
 
 local function connectStore(board: Board): OrderedDataStore
-	local store = board.store or DataStoreService:GetOrderedDataStore("AirportCustomsChaos_" .. board.key .. "_v1")
+	local suffix = if game:GetService("RunService"):IsStudio() then "_STUDIO_v1" else "_v1"
+	local store = board.store or DataStoreService:GetOrderedDataStore("AirportCustomsChaos_" .. board.key .. suffix)
 	board.store = store
 	return store
 end

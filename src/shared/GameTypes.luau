@@ -69,6 +69,7 @@ export type PlayerSnapshot = {
 	winStreak: number,
 	jailSeconds: number,
 	jailHits: number,
+	jailStartedAt: number?,
 	bailCredits: number,
 	streak: number,
 	upgrades: { [string]: number },

@@ -60,7 +60,33 @@ local detainedUserIdThisRound: number? = nil
 local pairWrongApprovals: { [string]: number } = {}
 
 local playerRole: { [number]: RoleKind } = {}
-type Detention = { seconds: number, loss: number, root: BasePart?, hits: number, lastHitAt: number }
+type Detention = { seconds: number, loss: number, root: BasePart?, hits: number, lastHitAt: number, startedAt: number }
+
+-- Dùng thời gian đồng bộ Workspace:GetServerTimeNow() trên Roblox và fallback os.clock() cho offline CLI test
+local function serverClock(): number
+	local ok, t = pcall(function()
+		return Workspace:GetServerTimeNow()
+	end)
+	if ok and type(t) == "number" then
+		return t
+	end
+	return os.clock()
+end
+
+-- Sóng tam giác chu kỳ 2.0s (tốc độ 0.92/s trong [0.04, 0.96]), khởi điểm 0.50 đi lên — đồng bộ pha tuyệt đối với client qua GetServerTimeNow()
+local function isJailWaveInGreen(elapsed: number): boolean
+	local wavePhase = math.max(0, elapsed) % 2.0
+	local pos: number
+	if wavePhase <= 0.5 then
+		pos = 0.5 + 0.92 * wavePhase
+	elseif wavePhase <= 1.5 then
+		pos = 0.96 - 0.92 * (wavePhase - 0.5)
+	else
+		pos = 0.04 + 0.92 * (wavePhase - 1.5)
+	end
+	-- Vùng xanh client [0.36, 0.64] cộng dung sai uplink ±0.16 (~175ms one-way ping)
+	return pos >= 0.20 and pos <= 0.80
+end
 local detained: { [number]: Detention } = {}
 local vipActive: { [number]: boolean } = {}
 local playerRep: { [number]: number } = {}
@@ -603,6 +629,7 @@ local function syncPlayer(player: Player, cue: GameTypes.InspectionCue?)
 			winStreak = winStreak[player.UserId] or 0,
 			jailSeconds = if sentence then math.ceil(sentence.seconds) else 0,
 			jailHits = if sentence then sentence.hits else 0,
+			jailStartedAt = if sentence then sentence.startedAt else nil,
 			bailCredits = prof.bailCredits,
 			role = role,
 			correctCalls = prof.correctCalls,
@@ -805,7 +832,7 @@ local function resolveVerdict(officer: Player?, decision: "approve" | "detain")
 				end
 				DataProfileService.addSeasonXp(trav, 10, vipActive[trav.UserId] == true)
 				detainedUserIdThisRound = trav.UserId
-				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil, hits = 0, lastHitAt = 0 }
+				detained[trav.UserId] = { seconds = GameConfig.DETENTION_SEC, loss = loss, root = nil, hits = 0, lastHitAt = 0, startedAt = serverClock() }
 				local root = rootPart(trav)
 				if root then
 					pcall(function()
@@ -1015,6 +1042,14 @@ function CustomsRoundService.handleInterrogation(player: Player, action: "ask" |
 		if role ~= "OFFICER" or owner or questionIndex then
 			return
 		end
+		if dutyOfficerId ~= nil and dutyOfficerId ~= player.UserId then
+			if remotesRef then
+				local duty = Players:GetPlayerByUserId(dutyOfficerId)
+				local name = if duty then duty.DisplayName else "Officer"
+				remotesRef.toastNotify:FireClient(player, string.format(Localization.t(CustomsRoundService.getLanguage(player), "duty_wait"), name))
+			end
+			return
+		end
 		OnboardingService.record(player, "FirstScanOrBag")
 		questionIndex = choice
 		if currentCase.isBot then
@@ -1088,7 +1123,8 @@ function CustomsRoundService.handleSpecialAction(player: Player, action: string,
 		sentence.lastHitAt = now
 		sentence.hits += 1
 		local lang = CustomsRoundService.getLanguage(player)
-		if arg == 1 then
+		local serverTimedHit = isJailWaveInGreen(serverClock() - sentence.startedAt)
+		if arg == 1 and serverTimedHit then
 			local reduction = math.min(sentence.seconds, GameConfig.JAIL_MINI_REDUCE_SEC)
 			sentence.seconds -= reduction
 			if sentence.seconds <= 0 then

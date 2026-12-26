@@ -82,10 +82,25 @@ function MonetizationService.preloadPlayerPasses(player: Player)
 	passCache[player.UserId] = cache
 	task.spawn(function()
 		for passKey, spec in pairs(MonetizationConfig.GAMEPASSES) do
+			if player.Parent ~= Players or passCache[player.UserId] ~= cache then
+				return
+			end
 			if spec.assetId > 0 then
-				local ok, owns = pcall(function()
-					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, spec.assetId)
-				end)
+				local ok = false
+				local owns = false
+				for attempt = 1, 3 do
+					local callOk, callRes = pcall(function()
+						return MarketplaceService:UserOwnsGamePassAsync(player.UserId, spec.assetId)
+					end)
+					if callOk then
+						ok = true
+						owns = callRes == true
+						break
+					end
+					if attempt < 3 then
+						task.wait(0.5 * attempt)
+					end
+				end
 				if ok and player.Parent == Players and passCache[player.UserId] == cache then
 					cache[passKey] = cache[passKey] == true or owns == true
 					local hooks = hooksRef

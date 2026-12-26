@@ -197,6 +197,10 @@ shopRemote.OnServerEvent:Connect(function(player: Player, actionRaw: unknown, ar
 			end
 			return
 		end
+		-- Chống rò ghost profile nếu người chơi thoát phòng trong lúc vipVerified() đang chờ mạng
+		if player.Parent ~= Players or not DataProfileService.isLoaded(player) then
+			return
+		end
 		if MonetizationService.hasGamepass(player, "vip_chief") then
 			DataProfileService.unlockVip(player)
 		end
